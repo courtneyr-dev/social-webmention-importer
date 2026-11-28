@@ -69,3 +69,74 @@ jobs:
         run: bash bin/install-wp-tests.sh wordpress_test root root 127.0.0.1:3306 ${{ matrix.wp }}
       - name: PHPUnit
         run: composer test
+
+  minimums:
+    name: Read declared minimums
+    runs-on: ubuntu-24.04
+    outputs:
+      php: ${{ steps.read.outputs.php }}
+      wp: ${{ steps.read.outputs.wp }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read Requires PHP and Requires at least from social-webmention-importer.php
+        id: read
+        run: |
+          php=$(sed -nE 's/^[[:space:]*]*Requires PHP:[[:space:]]*([0-9.]+).*/\1/p' social-webmention-importer.php | head -n 1)
+          wp=$(sed -nE 's/^[[:space:]*]*Requires at least:[[:space:]]*([0-9.]+).*/\1/p' social-webmention-importer.php | head -n 1)
+          if [ -z "$php" ] || [ -z "$wp" ]; then
+            echo "::error file=social-webmention-importer.php::Plugin header is missing Requires PHP or Requires at least"
+            exit 1
+          fi
+          echo "Declared minimum: PHP $php, WordPress $wp"
+          echo "php=$php" >> "$GITHUB_OUTPUT"
+          echo "wp=$wp" >> "$GITHUB_OUTPUT"
+
+  minimum-runtime:
+    name: Minimum runtime (PHP ${{ needs.minimums.outputs.php }}, WP ${{ needs.minimums.outputs.wp }})
+    needs: minimums
+    runs-on: ubuntu-24.04
+    env:
+      MIN_PHP: ${{ needs.minimums.outputs.php }}
+      MIN_WP: ${{ needs.minimums.outputs.wp }}
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          # No MYSQL_DATABASE: install-wp-tests.sh creates the database and
+          # fails if it already exists.
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ needs.minimums.outputs.php }}
+          extensions: mysqli
+          coverage: none
+          tools: composer
+      - name: Confirm PHP is the declared minimum
+        run: |
+          echo "Running PHP $(php -r 'echo PHP_VERSION;'), declared minimum $MIN_PHP"
+          [ "$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')" = "$MIN_PHP" ]
+      - name: Install Composer dependencies
+        run: composer install --no-progress --prefer-dist --no-interaction
+      - name: Install Subversion
+        run: sudo apt-get update && sudo apt-get install -y subversion
+      - name: Install the WordPress test suite
+        run: bash bin/install-wp-tests.sh wordpress_test root root 127.0.0.1:3306 "$MIN_WP"
+      - name: Confirm WordPress is the declared minimum
+        run: |
+          installed=$(php -r 'include "/tmp/wordpress/wp-includes/version.php"; echo $wp_version;')
+          echo "Running WordPress $installed, declared minimum $MIN_WP"
+          case "$installed" in
+            "$MIN_WP" | "$MIN_WP".*) ;;
+            *) echo "::error::WordPress $installed is not the declared minimum $MIN_WP"; exit 1 ;;
+          esac
+      - name: PHPUnit
+        run: composer test
