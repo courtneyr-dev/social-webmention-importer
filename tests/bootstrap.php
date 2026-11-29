@@ -27,13 +27,20 @@ if ( ! file_exists( $_tests_dir . '/includes/functions.php' ) ) {
 
 require_once $_tests_dir . '/includes/functions.php';
 
+// A Webmention path that is set but unreadable is a broken setup, not a request for the stub.
+$_swi_webmention = getenv( 'SWI_WEBMENTION_PLUGIN' );
+if ( $_swi_webmention && ! is_readable( $_swi_webmention ) ) {
+	echo "SWI_WEBMENTION_PLUGIN is set to {$_swi_webmention}, which can't be read. Fix the path or unset it to use the stub.\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	exit( 1 );
+}
+
 /**
  * Load the plugin under test (and the Webmention plugin when available, so
  * integration tests can exercise real compatibility instead of skipping).
  */
 function swi_tests_manually_load_plugin() {
 	$webmention = getenv( 'SWI_WEBMENTION_PLUGIN' );
-	if ( $webmention && file_exists( $webmention ) ) {
+	if ( $webmention ) {
 		require $webmention;
 	} else {
 		// Satisfy the dependency gate so Plugin::init() registers everything.
