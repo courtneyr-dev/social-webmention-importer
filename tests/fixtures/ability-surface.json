@@ -1,0 +1,180 @@
+{
+    "social-webmention-importer/import": {
+        "input_schema": {
+            "type": "object",
+            "required": [
+                "post_id",
+                "url",
+                "confirm"
+            ],
+            "properties": {
+                "post_id": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "url": {
+                    "type": "string"
+                },
+                "confirm": {
+                    "type": "boolean",
+                    "const": true
+                },
+                "approve": {
+                    "type": "boolean",
+                    "default": false
+                },
+                "confirm_curated": {
+                    "type": "boolean",
+                    "default": false
+                }
+            },
+            "additionalProperties": false
+        },
+        "output_schema": {
+            "type": "object",
+            "required": [
+                "source_url",
+                "status",
+                "comment_id",
+                "message"
+            ],
+            "properties": {
+                "source_url": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "comment_id": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "message": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "readonly": false,
+        "show_in_rest": true,
+        "mcp_public": false
+    },
+    "social-webmention-importer/preview": {
+        "input_schema": {
+            "type": "object",
+            "required": [
+                "post_id",
+                "url"
+            ],
+            "properties": {
+                "post_id": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "url": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "output_schema": {
+            "type": "object",
+            "required": [
+                "source_url",
+                "canonical_url",
+                "provider",
+                "remote_id",
+                "post_id",
+                "verification",
+                "mode",
+                "response_type",
+                "author_name",
+                "author_handle",
+                "author_url",
+                "avatar",
+                "content",
+                "published_gmt",
+                "extraction",
+                "warnings",
+                "error",
+                "duplicate_status",
+                "existing_comment_id",
+                "extraction_method"
+            ],
+            "properties": {
+                "source_url": {
+                    "type": "string"
+                },
+                "canonical_url": {
+                    "type": "string"
+                },
+                "provider": {
+                    "type": "string"
+                },
+                "remote_id": {
+                    "type": "string"
+                },
+                "post_id": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "verification": {
+                    "type": "string"
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "response_type": {
+                    "type": "string"
+                },
+                "author_name": {
+                    "type": "string"
+                },
+                "author_handle": {
+                    "type": "string"
+                },
+                "author_url": {
+                    "type": "string"
+                },
+                "avatar": {
+                    "type": "string"
+                },
+                "content": {
+                    "type": "string"
+                },
+                "published_gmt": {
+                    "type": "string"
+                },
+                "extraction": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "duplicate_status": {
+                    "type": "string"
+                },
+                "existing_comment_id": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "extraction_method": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "readonly": true,
+        "show_in_rest": true,
+        "mcp_public": false
+    }
+}
