@@ -32,12 +32,19 @@ class AbilitiesTest extends WP_UnitTestCase {
 			)
 		);
 
+		if ( ! function_exists( 'wp_get_abilities' ) ) {
+			return;
+		}
+
 		Abilities::init();
 		wp_get_abilities();
 	}
 
 	public function set_up() {
 		parent::set_up();
+		if ( ! function_exists( 'wp_get_abilities' ) ) {
+			$this->markTestSkipped( 'The Abilities API (wp_get_abilities) needs WordPress 6.9 or later.' );
+		}
 		delete_option( Abilities::OPTION_PREVIEW );
 		delete_option( Abilities::OPTION_IMPORT );
 		delete_option( Identity_Store::OPTION );
