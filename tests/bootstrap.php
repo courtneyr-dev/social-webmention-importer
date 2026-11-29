@@ -35,6 +35,9 @@ function swi_tests_manually_load_plugin() {
 	$webmention = getenv( 'SWI_WEBMENTION_PLUGIN' );
 	if ( $webmention && file_exists( $webmention ) ) {
 		require $webmention;
+	} else {
+		// Satisfy the dependency gate so Plugin::init() registers everything.
+		require __DIR__ . '/stubs/webmention-receiver.php';
 	}
 
 	require dirname( __DIR__ ) . '/social-webmention-importer.php';

@@ -3,6 +3,11 @@
  * Pins the ability surface: exact schemas, the role matrix on the PHP and
  * REST channels, the confirm guard, and that no stored secret leaks.
  *
+ * The abilities come from the plugin's own plugins_loaded bootstrap
+ * (tests/bootstrap.php satisfies the Webmention gate); this test never calls
+ * Abilities::init(), and the live registry must hold exactly the MATRIX
+ * abilities.
+ *
  * Regenerate the snapshot after an intended schema change with
  * SWI_UPDATE_SURFACE_SNAPSHOT=1 composer test, then review the diff.
  *
@@ -12,9 +17,13 @@
 namespace CourtneyRDev\SocialWebmentionImporter\Tests\Integration;
 
 use CourtneyRDev\SocialWebmentionImporter\Abilities\Abilities;
+use CourtneyRDev\SocialWebmentionImporter\Import\Comment_Importer;
 use CourtneyRDev\SocialWebmentionImporter\Import\Identity_Store;
+use CourtneyRDev\SocialWebmentionImporter\Plugin;
 use WP_Application_Passwords;
+use WP_Error;
 use WP_REST_Request;
+use WP_REST_Response;
 use WP_Session_Tokens;
 use WP_UnitTestCase;
 
@@ -76,6 +85,13 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 	 */
 	protected $http_calls = 0;
 
+	/**
+	 * Extra posts the preemption fixture links to, for disposable imports.
+	 *
+	 * @var int[]
+	 */
+	protected $extra_targets = array();
+
 	public static function wpSetUpBeforeClass( $factory ) {
 		if ( ! function_exists( 'wp_register_ability' ) ) {
 			return;
@@ -93,9 +109,6 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 				)
 			);
 		}
-
-		Abilities::init();
-		wp_get_abilities();
 	}
 
 	public function set_up() {
@@ -106,7 +119,8 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 
 		update_option( Abilities::OPTION_PREVIEW, true );
 		update_option( Abilities::OPTION_IMPORT, true );
-		$this->http_calls = 0;
+		$this->http_calls    = 0;
+		$this->extra_targets = array();
 		add_filter( 'pre_http_request', array( $this, 'preempt_http' ) );
 
 		global $wp_rest_server;
@@ -139,6 +153,22 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 			$actual,
 			'The ability surface changed. If intended, regenerate tests/fixtures/ability-surface.json and review the diff.'
 		);
+	}
+
+	public function test_plugin_bootstrap_registers_exactly_the_matrix_abilities() {
+		$this->assertTrue( Plugin::dependency_active(), 'The Webmention gate must be satisfied, or the bootstrap registers nothing.' );
+		$this->assertNotFalse( has_action( 'wp_abilities_api_init', array( Abilities::class, 'register_abilities' ) ), 'Plugin::init() must hook the abilities.' );
+
+		$names = array();
+		foreach ( wp_get_abilities() as $ability ) {
+			if ( str_starts_with( $ability->get_name(), Abilities::CATEGORY . '/' ) ) {
+				$names[] = $ability->get_name();
+			}
+		}
+		sort( $names );
+		$expected = array_keys( self::MATRIX );
+		sort( $expected );
+		$this->assertSame( $expected, $names, 'The live registry must hold exactly the MATRIX abilities.' );
 	}
 
 	public function test_rest_lists_the_same_schemas_as_php() {
@@ -202,13 +232,13 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 						continue;
 					}
 
-					// An allowed write is not executed: confirm=false passes core's input
-					// checks and the permission check, then the callback refuses it.
+					// An allowed write is not executed: confirm=false is refused, by
+					// core's input checks or by the callback.
 					$input            = $this->input( $name, $post_id );
 					$input['confirm'] = false;
 					$response         = $this->run_rest( $name, $input );
 					$this->assertSame( 400, $response->get_status(), $label );
-					$this->assertSame( 'swi_confirm_required', $response->as_error()->get_error_code(), $label );
+					$this->assertContains( $response->as_error()->get_error_code(), array( 'swi_confirm_required', 'ability_invalid_input', 'rest_invalid_param' ), $label );
 				}
 			}
 		}
@@ -239,26 +269,61 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $this->http_calls );
 	}
 
-	public function test_import_confirm_guard_holds_on_php_and_rest() {
+	public function test_import_confirm_false_is_refused_without_fetch_or_write() {
 		wp_set_current_user( self::$users['administrator'] );
 		$ability          = wp_get_ability( self::IMPORT );
 		$input            = $this->input( self::IMPORT, self::$posts['publish'] );
 		$input['confirm'] = false;
 		$comments         = $this->comment_count();
+		$meta             = get_post_meta( self::$posts['publish'] );
 
-		// Core input checks do not enforce const, so confirm=false reaches the callback.
-		$this->assertNotWPError( $this->prepared( $ability, $input ), 'Core accepts confirm=false; only the callback guards it.' );
-
+		// Core may refuse confirm=false itself (const) or pass it to the
+		// callback; either way it is refused before anything is fetched.
 		$php = $ability->execute( $input );
 		$this->assertWPError( $php );
-		$this->assertSame( 'swi_confirm_required', $php->get_error_code() );
+		$this->assertContains( $php->get_error_code(), array( 'swi_confirm_required', 'ability_invalid_input' ) );
 
 		$rest = $this->run_rest( self::IMPORT, $input );
 		$this->assertSame( 400, $rest->get_status() );
-		$this->assertSame( 'swi_confirm_required', $rest->as_error()->get_error_code() );
+		$this->assertContains( $rest->as_error()->get_error_code(), array( 'swi_confirm_required', 'ability_invalid_input', 'rest_invalid_param' ) );
 
 		$this->assertSame( $comments, $this->comment_count() );
+		$this->assertSame( $meta, get_post_meta( self::$posts['publish'] ) );
 		$this->assertSame( 0, $this->http_calls );
+	}
+
+	public function test_import_callback_accepts_only_boolean_true_confirm() {
+		wp_set_current_user( self::$users['administrator'] );
+		$this->assertSame( array( Abilities::class, 'execute_import' ), $this->execute_callback( self::IMPORT ), 'The import ability must run Abilities::execute_import().' );
+		$comments = $this->comment_count();
+
+		// Called directly, so core's input handling (which may cast "true" to
+		// true) can't hide a loose check in the callback.
+		$refused = array(
+			'missing' => null,
+			'false'   => false,
+			'"true"'  => 'true',
+			'"1"'     => '1',
+			'1'       => 1,
+			'"yes"'   => 'yes',
+		);
+		foreach ( $refused as $label => $confirm ) {
+			$input = $this->input( self::IMPORT, self::$posts['publish'] );
+			unset( $input['confirm'] );
+			if ( null !== $confirm ) {
+				$input['confirm'] = $confirm;
+			}
+			$result = Abilities::execute_import( $input );
+			$this->assertWPError( $result, "confirm {$label}" );
+			$this->assertSame( 'swi_confirm_required', $result->get_error_code(), "confirm {$label}" );
+			$this->assertSame( array( 'status' => 400 ), $result->get_error_data(), "confirm {$label}" );
+		}
+		$this->assertSame( 0, $this->http_calls, 'A refused confirm fetches nothing.' );
+		$this->assertSame( $comments, $this->comment_count(), 'A refused confirm writes nothing.' );
+
+		$result = Abilities::execute_import( $this->input( self::IMPORT, self::$posts['publish'] ) );
+		$this->assertIsArray( $result, 'confirm true proceeds.' );
+		$this->assertSame( 1, $this->http_calls, 'confirm true fetches the source.' );
 	}
 
 	public function test_no_seeded_secret_appears_in_any_ability_output() {
@@ -273,25 +338,70 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 			$outputs[ "{$name} meta" ]        = $this->encode( $ability->get_meta() );
 		}
 
-		foreach ( self::ROLES as $role ) {
-			wp_set_current_user( self::$users[ $role ] );
-			$outputs[ "REST list as {$role}" ] = $this->encode( rest_do_request( new WP_REST_Request( 'GET', '/wp-abilities/v1/abilities' ) )->get_data() );
+		// Core reports a permission WP_Error through _doing_it_wrong(); scan those too.
+		$notices = array();
+		$capture = static function ( $function_name, $message ) use ( &$notices ) {
+			$notices[] = $function_name . ' ' . $message;
+		};
+		add_action( 'doing_it_wrong_run', $capture, 10, 2 );
+		$this->setExpectedIncorrectUsage( 'WP_Ability::execute' );
 
-			foreach ( array_keys( self::MATRIX ) as $name ) {
-				$ability                                  = wp_get_ability( $name );
-				$outputs[ "REST get {$name} as {$role}" ] = $this->encode( rest_do_request( new WP_REST_Request( 'GET', '/wp-abilities/v1/abilities/' . $name ) )->get_data() );
+		// Safe cases in both switch states: everything refused while off; while
+		// on, refusals for every role but the administrator, the administrator's
+		// previews, and an import with confirm=false.
+		foreach ( array(
+			'off' => false,
+			'on'  => true,
+		) as $state => $enabled ) {
+			update_option( Abilities::OPTION_PREVIEW, $enabled );
+			update_option( Abilities::OPTION_IMPORT, $enabled );
+			foreach ( self::ROLES as $role ) {
+				wp_set_current_user( self::$users[ $role ] );
+				$outputs[ "REST list as {$role} switch={$state}" ] = $this->response_blob( rest_do_request( new WP_REST_Request( 'GET', '/wp-abilities/v1/abilities' ) ) );
 
-				if ( empty( $ability->get_meta()['annotations']['readonly'] ) ) {
-					continue;
-				}
+				foreach ( array_keys( self::MATRIX ) as $name ) {
+					$ability                        = wp_get_ability( $name );
+					$where                          = "{$name} as {$role} switch={$state}";
+					$outputs[ "REST get {$where}" ] = $this->response_blob( rest_do_request( new WP_REST_Request( 'GET', '/wp-abilities/v1/abilities/' . $name ) ) );
 
-				foreach ( self::$posts as $status => $post_id ) {
-					$input = $this->input( $name, $post_id );
-					$outputs[ "PHP {$name} as {$role} on {$status}" ]  = $this->encode( $this->flatten( $ability->execute( $input ) ) );
-					$outputs[ "REST {$name} as {$role} on {$status}" ] = $this->encode( $this->run_rest( $name, $input )->get_data() );
+					foreach ( self::$posts as $status => $post_id ) {
+						$input = $this->input( $name, $post_id );
+						if ( self::IMPORT === $name ) {
+							$input['confirm'] = false;
+						}
+						$outputs[ "PHP {$where} on {$status}" ]  = $this->encode( $this->flatten( $ability->execute( $input ) ) );
+						$outputs[ "REST {$where} on {$status}" ] = $this->response_blob( $this->run_rest( $name, $input ) );
+					}
 				}
 			}
 		}
+
+		// A confirmed import per channel, each into its own disposable post,
+		// rolled back with the test.
+		wp_set_current_user( self::$users['administrator'] );
+		$comments = $this->comment_count();
+		foreach ( array( 'PHP', 'REST' ) as $channel ) {
+			$target                = self::factory()->post->create( array( 'post_author' => self::$users['author'] ) );
+			$this->extra_targets[] = $target;
+			$input                 = $this->input( self::IMPORT, $target ) + array( 'confirm_curated' => true );
+			if ( 'PHP' === $channel ) {
+				$result = wp_get_ability( self::IMPORT )->execute( $input );
+				$this->assertIsArray( $result, 'The PHP import ran.' );
+				$outputs['PHP confirmed import'] = $this->encode( $result );
+			} else {
+				$response = $this->run_rest( self::IMPORT, $input );
+				$this->assertSame( 200, $response->get_status(), 'The REST import ran.' );
+				$result                           = $response->get_data();
+				$outputs['REST confirmed import'] = $this->response_blob( $response );
+			}
+			$this->assertSame( Comment_Importer::IMPORTED, $result['status'], "The {$channel} import created a comment." );
+			$this->assertGreaterThan( 0, $result['comment_id'] );
+		}
+		$this->assertSame( $comments + 2, $this->comment_count(), 'Each confirmed import wrote one comment.' );
+
+		remove_action( 'doing_it_wrong_run', $capture, 10 );
+		$outputs['_doing_it_wrong notices'] = implode( "\n", $notices );
+		$this->assertNotEmpty( $notices, 'The switched-off runs raised notices to scan.' );
 
 		foreach ( $canaries as $label => $value ) {
 			foreach ( $outputs as $where => $output ) {
@@ -313,7 +423,7 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 	public function preempt_http( $preempt, $args = array(), $url = '' ) {
 		++$this->http_calls;
 		$links = '';
-		foreach ( self::$posts as $post_id ) {
+		foreach ( array_merge( array_values( self::$posts ), $this->extra_targets ) as $post_id ) {
 			$links .= '<a href="' . esc_url( get_permalink( $post_id ) ) . '">Target</a>';
 		}
 
@@ -372,7 +482,12 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 
 		$app_password                   = WP_Application_Passwords::create_new_application_password( $admin, array( 'name' => 'surface-canary' ) );
 		$values['application-password'] = $app_password[0];
-		$values['session-token']        = WP_Session_Tokens::get_instance( $admin )->create( time() + HOUR_IN_SECONDS );
+		// The hash as stored in user meta (_application_passwords).
+		$values['application-password-hash'] = WP_Application_Passwords::get_user_application_password( $admin, $app_password[1]['uuid'] )['password'];
+		$values['session-token']             = WP_Session_Tokens::get_instance( $admin )->create( time() + HOUR_IN_SECONDS );
+		// Core stores the session under hash( 'sha256', $token ), class-wp-session-tokens.php.
+		$values['session-verifier'] = hash( 'sha256', $values['session-token'] );
+		$this->assertArrayHasKey( $values['session-verifier'], (array) get_user_meta( $admin, 'session_tokens', true ), 'The session verifier is the stored key.' );
 
 		foreach ( $values as $label => $value ) {
 			$this->assertIsString( $value, "Canary {$label} was seeded." );
@@ -469,15 +584,42 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 	 * @return mixed
 	 */
 	protected function flatten( $result ) {
-		if ( is_wp_error( $result ) ) {
-			return array(
-				'code'    => $result->get_error_code(),
-				'message' => $result->get_error_message(),
-				'data'    => $result->get_error_data(),
-			);
+		if ( $result instanceof WP_Error ) {
+			$errors = array();
+			foreach ( $result->get_error_codes() as $code ) {
+				$errors[] = array(
+					'code'     => $code,
+					'messages' => $result->get_error_messages( $code ),
+					'data'     => $result->get_all_error_data( $code ),
+				);
+			}
+			return $errors;
 		}
 
 		return $result;
+	}
+
+	/**
+	 * A REST response as a client sees it: status, headers and body.
+	 *
+	 * @param WP_REST_Response $response Response.
+	 * @return string
+	 */
+	protected function response_blob( $response ) {
+		return $response->get_status() . ' ' . $this->encode( $response->get_headers() ) . ' ' . $this->encode( rest_get_server()->response_to_data( $response, false ) );
+	}
+
+	/**
+	 * The execute callback an ability was registered with.
+	 *
+	 * @param string $name Ability name.
+	 * @return mixed
+	 */
+	protected function execute_callback( $name ) {
+		$property = new \ReflectionProperty( \WP_Ability::class, 'execute_callback' );
+		$property->setAccessible( true );
+
+		return $property->getValue( wp_get_ability( $name ) );
 	}
 
 	/**
