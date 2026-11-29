@@ -156,7 +156,7 @@ jobs:
             exit 1
           fi
       - name: PHPUnit
-        run: composer test -- --fail-on-empty-test-suite --log-junit "$RUNNER_TEMP/junit-phpunit.xml"
+        run: composer test -- --fail-on-empty-test-suite --fail-on-risky --log-junit "$RUNNER_TEMP/junit-phpunit.xml"
       - name: Confirm each PHPUnit run executed a test that was not skipped
         run: |
           python3 - "$RUNNER_TEMP/junit-phpunit.xml" <<'PY'
