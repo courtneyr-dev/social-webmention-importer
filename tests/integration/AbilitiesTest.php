@@ -679,9 +679,12 @@ class AbilitiesTest extends WP_UnitTestCase {
 		};
 		add_filter( 'pre_http_request', $probe );
 		try {
-			$missing_result  = $ability->execute( $missing_confirm );
-			$false_result    = $ability->execute( $false_confirm );
-			$string_result   = $ability->execute( $string_confirm );
+			$missing_result = $ability->execute( $missing_confirm );
+			$false_result   = $ability->execute( $false_confirm );
+			// Core 7.2's prepare_input() casts "true" to true before the callback runs,
+			// so execute() would import; there, read what core prepares instead.
+			$string_result   = method_exists( $ability, 'prepare_input' ) ? $ability->prepare_input( $string_confirm ) : $ability->execute( $string_confirm );
+			$string_callback = Abilities::execute_import( $string_confirm );
 			$extra_result    = $ability->execute( $extra_property );
 			$zero_result     = $ability->execute( $zero_post );
 			$callback_result = Abilities::execute_import( $false_confirm );
@@ -692,8 +695,17 @@ class AbilitiesTest extends WP_UnitTestCase {
 		$this->assertSame( 'ability_invalid_input', $missing_result->get_error_code() );
 		$this->assertTrue( $ability->get_input_schema()['properties']['confirm']['const'] );
 		$this->assertSame( 'swi_confirm_required', $false_result->get_error_code() );
-		// Core's boolean validation accepts the string "true"; the runtime confirm check refuses it.
-		$this->assertSame( 'swi_confirm_required', $string_result->get_error_code() );
+		// The callback refuses the string "true" itself (AbilitySurfaceTest checks every loose value).
+		$this->assertWPError( $string_callback );
+		$this->assertSame( 'swi_confirm_required', $string_callback->get_error_code() );
+		if ( method_exists( $ability, 'prepare_input' ) ) {
+			// 7.2 and later: input preparation sanitizes "true" to boolean true.
+			$this->assertIsArray( $string_result );
+			$this->assertTrue( $string_result['confirm'] );
+		} else {
+			// Earlier cores validate the string and pass it on; the callback refuses it.
+			$this->assertSame( 'swi_confirm_required', $string_result->get_error_code() );
+		}
 		$this->assertSame( 'ability_invalid_input', $extra_result->get_error_code() );
 		$this->assertSame( 'ability_invalid_input', $zero_result->get_error_code() );
 		$this->assertWPError( $callback_result );
