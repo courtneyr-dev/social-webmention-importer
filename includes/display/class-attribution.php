@@ -14,17 +14,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 use CourtneyRDev\SocialWebmentionImporter\Plugin;
 
 /**
- * Renders the "Originally posted on …" label and the LinkedIn network badge.
+ * Renders the "Originally posted on …" label and tags imported comments.
  *
  * Verified Webmentions keep the Webmention plugin's presentation untouched.
  * Curated responses get a server-rendered source label appended to the
  * comment text — no scripts, no embeds, works without JavaScript — plus
  * screen-reader text identifying the response as externally sourced.
  *
- * The theme already paints network badges (X, Mastodon, Bluesky, …) from
- * the comment author URL with pure CSS; this class only adds the missing
- * LinkedIn rule, scoped to the same selector vocabulary, instead of
- * editing the theme.
+ * Network badges belong to the theme. The plugin adds a
+ * .swi-provider-{provider} comment class that a theme's badge CSS can
+ * key off; it ships no theme-specific selectors of its own.
  */
 class Attribution {
 
@@ -171,8 +170,8 @@ class Attribution {
 	/**
 	 * Enqueue the small front-end stylesheet on singular views with comments.
 	 *
-	 * Contains the source-label styling and the LinkedIn badge rule that
-	 * mirrors the theme's CSS-only network badges.
+	 * Contains the source-label styling and the no-avatar rule, both scoped
+	 * to the plugin's own classes.
 	 */
 	public static function enqueue_front_styles() {
 		if ( ! is_singular() ) {
