@@ -26,6 +26,6 @@
 	display: none;
 }
 
-.swi-source-label a {
-	color: #241c4a;
+.swi-provider-x .swi-source-label a {
+	opacity: 0.57;
 }
