@@ -105,9 +105,21 @@ function measure( link ) {
 		return { problem: `${ name( link ) } is not visible (visibility, opacity 0, display or content-visibility)` };
 	}
 	const own = getComputedStyle( link );
-	const fill = rgba( own.webkitTextFillColor || own.color );
-	if ( fill.join() !== rgba( own.color ).join() ) {
-		return { problem: `${ name( link ) } text fill ${ own.webkitTextFillColor } differs from color ${ own.color }` };
+	// Forced colors force color but report -webkit-text-fill-color resolved
+	// against the author's color, so compare the two with forcing off.
+	const forced = matchMedia( '(forced-colors: active)' ).matches;
+	const previous = link.style.forcedColorAdjust;
+	if ( forced ) {
+		link.style.forcedColorAdjust = 'none';
+	}
+	const authored = getComputedStyle( link );
+	const fillDiffers = rgba( authored.webkitTextFillColor || authored.color ).join() !== rgba( authored.color ).join();
+	const fillText = `${ authored.webkitTextFillColor } differs from color ${ authored.color }`;
+	if ( forced ) {
+		link.style.forcedColorAdjust = previous;
+	}
+	if ( fillDiffers ) {
+		return { problem: `${ name( link ) } text fill ${ fillText }` };
 	}
 	let text = rgba( own.color );
 	let underline = rgba( own.textDecorationColor );
