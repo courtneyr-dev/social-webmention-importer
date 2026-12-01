@@ -228,20 +228,34 @@ for ( const small of [ null, '1.0625rem', '0.75rem' ] ) {
 	} );
 }
 
-// With no `small` preset at all the label falls back to 0.875rem. With core's
-// default sizes on, core's own `small` (13px) applies instead. Any theme value
-// is used as given; the plugin doesn't clamp it.
-for ( const [ small, expected, defined ] of [ [ 'none', '14px', false ], [ 'core', '13px', true ] ] ) {
-	test( `source label with no theme small preset (${ small })`, async ( { page } ) => {
+// A theme without its own `small` still gets core's: WordPress prints core's
+// default `small` (13px) variable whether the theme's defaultFontSizes is on
+// or off. The 0.875rem fallback applies only where no
+// --wp--preset--font-size--small variable exists at all, reproduced here by
+// making it invalid on every element. Any theme value is used as given; the
+// plugin doesn't clamp it.
+for ( const [ small, expected ] of [ [ 'none', '13px' ], [ 'core', '13px' ] ] ) {
+	test( `source label when the theme has no small preset (core defaults ${ small === 'core' ? 'on' : 'off' })`, async ( { page } ) => {
 		await open( page, { swi_e2e_small: small } );
 		const declared = await page.evaluate( () => getComputedStyle( document.documentElement ).getPropertyValue( '--wp--preset--font-size--small' ).trim() );
-		expect( declared !== '', '--wp--preset--font-size--small defined' ).toBe( defined );
+		expect( declared, 'core still prints the small variable' ).not.toBe( '' );
 		for ( const key of Object.keys( IMPORTED ) ) {
 			const size = await comment( page, key ).locator( '.swi-source-label' ).evaluate( ( label ) => getComputedStyle( label ).fontSize );
 			expect( size, `${ key } label size` ).toBe( expected );
 		}
 	} );
 }
+
+test( 'source label falls back to 0.875rem with no small variable at all', async ( { page } ) => {
+	await open( page );
+	const sizes = await page.evaluate( ( ids ) => {
+		const style = document.createElement( 'style' );
+		style.textContent = '*{--wp--preset--font-size--small:initial!important}';
+		document.body.append( style );
+		return ids.map( ( id ) => getComputedStyle( document.querySelector( `li#comment-${ id } .swi-source-label` ) ).fontSize );
+	}, [ fixture.linkedin, fixture.x ] );
+	expect( sizes ).toEqual( [ '14px', '14px' ] );
+} );
 
 const looks = [
 	{ name: 'default', params: {} },

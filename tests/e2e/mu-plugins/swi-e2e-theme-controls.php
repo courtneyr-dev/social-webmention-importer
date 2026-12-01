@@ -3,9 +3,8 @@
  * E2E only: lets the spec change the theme around the plugin per request.
  *
  * - swi_e2e_small=<n>rem   sets the theme's `small` font-size preset.
- * - swi_e2e_small=none     drops the theme's `small` and core's default sizes.
- * - swi_e2e_small=core     drops the theme's `small` and turns core's default
- *                          sizes on, so core's 13px `small` applies.
+ * - swi_e2e_small=none     drops the theme's `small`, core default sizes off.
+ * - swi_e2e_small=core     drops the theme's `small`, core default sizes on.
  * - swi_e2e_variation=<s>  applies the active theme's styles/<s>.json the way
  *                          the Site Editor does (user global styles).
  * - swi_e2e_colors=<case>  gives the Comment Content block author colors:
