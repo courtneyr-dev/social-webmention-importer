@@ -8,8 +8,9 @@
  * - swi_e2e_colors=<case>  gives the Comment Content block author colors:
  *                          text, background, both or link.
  *
- * Each applied control is listed in a #swi-e2e-applied JSON node printed in
- * the footer, so the spec can refuse a page where a control did nothing.
+ * The footer prints a #swi-e2e-applied JSON node with the active theme and
+ * each applied control, so the spec can refuse another theme or a page where
+ * a control did nothing.
  *
  * @package CourtneyRDev\SocialWebmentionImporter
  */
@@ -40,7 +41,15 @@ add_action(
 add_action(
 	'wp_footer',
 	function () {
-		printf( '<script type="application/json" id="swi-e2e-applied">%s</script>', wp_json_encode( array_values( array_unique( swi_e2e_applied() ) ) ) );
+		printf(
+			'<script type="application/json" id="swi-e2e-applied">%s</script>',
+			wp_json_encode(
+				array(
+					'theme'   => get_stylesheet(),
+					'applied' => array_values( array_unique( swi_e2e_applied() ) ),
+				)
+			)
+		);
 	}
 );
 

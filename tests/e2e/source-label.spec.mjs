@@ -33,10 +33,10 @@ async function open( page, params = {} ) {
 	expect( response, 'fixture post response' ).not.toBeNull();
 	expect( response.status(), 'fixture post status' ).toBe( 200 );
 	expect( new URL( page.url() ).pathname, 'no redirect' ).toBe( PATH );
-	await expect( page.locator( 'link#twentytwentyfive-style-css' ), 'Twenty Twenty-Five is active' ).toHaveCount( 1 );
 	const marker = page.locator( 'script#swi-e2e-applied' );
 	await expect( marker, 'E2E theme controls are loaded' ).toHaveCount( 1 );
-	const applied = JSON.parse( await marker.textContent() );
+	const { theme, applied } = JSON.parse( await marker.textContent() );
+	expect( theme, 'active theme' ).toBe( 'twentytwentyfive' );
 	const asked = Object.entries( params ).map( ( [ k, v ] ) => `${ k.replace( 'swi_e2e_', '' ) }=${ v }` );
 	expect( [ ...applied ].sort(), 'every requested theme control applied' ).toEqual( asked.sort() );
 }
