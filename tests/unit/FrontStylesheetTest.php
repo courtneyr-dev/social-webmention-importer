@@ -41,4 +41,30 @@ class FrontStylesheetTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'single-post__', $css );
 		$this->assertStringNotContainsString( '--cr-', $css );
 	}
+
+	/**
+	 * Colors, fonts and type sizes come from the theme: a preset variable,
+	 * currentColor or inheritance. Structural values (margins, display,
+	 * offsets) stay literal.
+	 */
+	public function test_paint_and_type_come_from_the_theme() {
+		preg_match_all( '/([a-z-]+)\s*:\s*([^;{}]+);/i', $this->front_css(), $declarations, PREG_SET_ORDER );
+
+		$this->assertNotEmpty( $declarations );
+		$checked = 0;
+		foreach ( $declarations as $declaration ) {
+			$property = strtolower( $declaration[1] );
+			$value    = trim( $declaration[2] );
+			if ( ! preg_match( '/^(color|background|background-color|border(-[a-z]+)*-color|border|outline(-color)?|fill|stroke|box-shadow|text-shadow|text-decoration-color|font|font-family|font-size)$/', $property ) ) {
+				continue;
+			}
+			++$checked;
+			if ( 'font-size' === $property ) {
+				$this->assertMatchesRegularExpression( '/^var\(--wp--preset--font-size--[a-z0-9-]+(,\s*[0-9.]+rem)?\)$/', $value, "font-size is not a theme preset: {$value}" );
+				continue;
+			}
+			$this->assertMatchesRegularExpression( '/^(currentcolor|inherit|transparent|none|var\(--wp--preset--[a-z-]+--[a-z0-9-]+\))$/i', $value, "{$property} is not theme paint: {$value}" );
+		}
+		$this->assertGreaterThan( 0, $checked, 'No paint or type declaration found to check.' );
+	}
 }

@@ -182,3 +182,41 @@ jobs:
                   failed = True
           sys.exit(1 if failed else 0)
           PY
+
+  e2e:
+    name: Rendered on Twenty Twenty-Five (wp-env)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: tests/e2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Install wp-env and Playwright
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts @wordpress/env@12.1.0 @playwright/test@1.65.1
+          npx playwright install --with-deps chromium
+      - name: Start WordPress
+        run: npx wp-env start
+      - name: Activate Twenty Twenty-Five and seed the fixture comments
+        run: |
+          npx wp-env run cli bash -c 'wp theme is-installed twentytwentyfive || wp theme install twentytwentyfive'
+          npx wp-env run cli wp theme activate twentytwentyfive
+          npx wp-env run cli wp rewrite structure '/%postname%/'
+          echo "WordPress $(npx wp-env run cli wp core version | tail -n 1), Twenty Twenty-Five $(npx wp-env run cli wp theme get twentytwentyfive --field=version | tail -n 1)"
+          fixture=$(npx wp-env run cli --env-cwd=wp-content/plugins/social-webmention-importer wp eval-file tests/e2e/seed.php | tail -n 1)
+          echo "Fixture: $fixture"
+          echo "SWI_E2E_FIXTURE=$fixture" >> "$GITHUB_ENV"
+      - name: Playwright
+        run: npx playwright test --config playwright.config.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: tests/e2e/playwright-report
+          retention-days: 14

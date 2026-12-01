@@ -1,0 +1,258 @@
+// The plugin's rendered output on Twenty Twenty-Five: only its own classes,
+// only theme paint, the theme's type scale, and readable contrast over the
+// background that is actually painted behind it.
+import { test, expect } from '@playwright/test';
+
+const fixture = ( () => {
+	const raw = process.env.SWI_E2E_FIXTURE;
+	if ( ! raw ) {
+		throw new Error( 'SWI_E2E_FIXTURE is not set; run tests/e2e/seed.php first.' );
+	}
+	const parsed = JSON.parse( raw );
+	for ( const key of [ 'url', 'linkedin', 'x', 'plain' ] ) {
+		if ( ! parsed[ key ] ) {
+			throw new Error( `SWI_E2E_FIXTURE has no ${ key }.` );
+		}
+	}
+	return parsed;
+} )();
+const PATH = new URL( fixture.url ).pathname;
+const IMPORTED = {
+	linkedin: { network: 'LinkedIn', source: 'https://www.linkedin.com/feed/update/urn:li:activity:1/' },
+	x: { network: 'X', source: 'https://x.com/example/status/1' },
+};
+const VARIATIONS = [ '01-evening', '02-noon', '03-dusk', '04-afternoon', '05-twilight', '06-morning', '07-sunrise', '08-midnight' ];
+const CONTROL = 'https://example.com/control';
+
+// Opens the fixture post and refuses anything that isn't it: a non-200, a
+// redirect (a login page answers 200), another theme, or a theme control
+// that did not apply.
+async function open( page, params = {} ) {
+	const query = new URLSearchParams( params ).toString();
+	const response = await page.goto( PATH + ( query ? `?${ query }` : '' ) );
+	expect( response, 'fixture post response' ).not.toBeNull();
+	expect( response.status(), 'fixture post status' ).toBe( 200 );
+	expect( new URL( page.url() ).pathname, 'no redirect' ).toBe( PATH );
+	await expect( page.locator( 'link#twentytwentyfive-style-css' ), 'Twenty Twenty-Five is active' ).toHaveCount( 1 );
+	const marker = page.locator( 'script#swi-e2e-applied' );
+	await expect( marker, 'E2E theme controls are loaded' ).toHaveCount( 1 );
+	const applied = JSON.parse( await marker.textContent() );
+	const asked = Object.entries( params ).map( ( [ k, v ] ) => `${ k.replace( 'swi_e2e_', '' ) }=${ v }` );
+	expect( [ ...applied ].sort(), 'every requested theme control applied' ).toEqual( asked.sort() );
+}
+
+const comment = ( page, key ) => page.locator( `li#comment-${ fixture[ key ] }` );
+
+// Text and underline contrast for a link, over every background layer
+// between it and the first opaque fill, with opacity applied. Colors go
+// through a canvas, so oklch(), color() and system colors come back as
+// sRGB. A background image, filter or blend mode can't be composited here,
+// so it is reported as a problem instead of guessed.
+function measure( link ) {
+	const canvas = document.createElement( 'canvas' );
+	canvas.width = canvas.height = 1;
+	const ctx = canvas.getContext( '2d', { willReadFrequently: true } );
+	const rgba = ( css ) => {
+		ctx.clearRect( 0, 0, 1, 1 );
+		ctx.fillStyle = '#000';
+		ctx.fillStyle = css;
+		ctx.fillRect( 0, 0, 1, 1 );
+		const d = ctx.getImageData( 0, 0, 1, 1 ).data;
+		return [ d[ 0 ], d[ 1 ], d[ 2 ], d[ 3 ] / 255 ];
+	};
+	const over = ( top, bottom ) => {
+		const a = top[ 3 ] + bottom[ 3 ] * ( 1 - top[ 3 ] );
+		if ( ! a ) {
+			return [ 0, 0, 0, 0 ];
+		}
+		return [ 0, 1, 2 ].map( ( i ) => ( top[ i ] * top[ 3 ] + bottom[ i ] * bottom[ 3 ] * ( 1 - top[ 3 ] ) ) / a ).concat( a );
+	};
+	const lum = ( c ) => {
+		const [ r, g, b ] = c.slice( 0, 3 ).map( ( v ) => {
+			v /= 255;
+			return v <= 0.04045 ? v / 12.92 : ( ( v + 0.055 ) / 1.055 ) ** 2.4;
+		} );
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	};
+	const ratio = ( a, b ) => {
+		const [ hi, lo ] = [ lum( a ), lum( b ) ].sort( ( x, y ) => y - x );
+		return ( hi + 0.05 ) / ( lo + 0.05 );
+	};
+	const name = ( n ) => n.tagName.toLowerCase() + ( n.id ? `#${ n.id }` : '' );
+
+	const box = link.getBoundingClientRect();
+	if ( box.width < 1 || box.height < 1 ) {
+		return { problem: `${ name( link ) } has no painted box` };
+	}
+	const layers = [];
+	let opacity = 1;
+	let node = link;
+	for ( ; node; node = node.parentElement ) {
+		const cs = getComputedStyle( node );
+		if ( cs.backgroundImage !== 'none' ) {
+			return { problem: `background-image on ${ name( node ) }` };
+		}
+		if ( cs.filter !== 'none' || cs.mixBlendMode !== 'normal' || ( cs.backdropFilter || 'none' ) !== 'none' ) {
+			return { problem: `filter or blend mode on ${ name( node ) }` };
+		}
+		opacity *= parseFloat( cs.opacity );
+		const bg = rgba( cs.backgroundColor );
+		if ( bg[ 3 ] > 0 ) {
+			layers.push( bg );
+		}
+		if ( bg[ 3 ] === 1 ) {
+			break;
+		}
+	}
+	let base;
+	if ( node ) {
+		base = layers.pop();
+	} else {
+		if ( /dark/.test( getComputedStyle( document.documentElement ).colorScheme ) ) {
+			return { problem: 'no opaque background, and the canvas follows a dark color-scheme' };
+		}
+		base = [ 255, 255, 255, 1 ];
+	}
+	const background = layers.reduceRight( ( acc, layer ) => over( layer, acc ), base );
+	const cs = getComputedStyle( link );
+	const text = rgba( cs.color );
+	text[ 3 ] *= opacity;
+	const underline = rgba( cs.textDecorationColor );
+	underline[ 3 ] *= opacity;
+	return {
+		color: cs.color,
+		background: `rgb(${ background.slice( 0, 3 ).map( Math.round ).join( ', ' ) })`,
+		text: ratio( over( text, background ), background ),
+		underline: cs.textDecorationLine.includes( 'underline' ) ? ratio( over( underline, background ), background ) : null,
+	};
+}
+
+async function labelAndControl( page, key ) {
+	const li = comment( page, key );
+	await expect( li, `comment ${ key }` ).toHaveCount( 1 );
+	const label = li.locator( '.swi-source-label a' );
+	await expect( label, `${ key } source label` ).toHaveCount( 1 );
+	const control = li.locator( `.wp-block-comment-content p:not(.swi-source-label) a[href="${ CONTROL }"]` );
+	await expect( control, `${ key } control link` ).toHaveCount( 1 );
+	return { label: await label.evaluate( measure ), control: await control.evaluate( measure ) };
+}
+
+test( 'imported comments carry only plugin classes and plugin-scoped CSS', async ( { page } ) => {
+	await open( page );
+
+	for ( const [ key, { network, source } ] of Object.entries( IMPORTED ) ) {
+		const li = comment( page, key );
+		await expect( li ).toHaveCount( 1 );
+		await expect( li ).toHaveClass( new RegExp( `(^|\\s)swi-provider-${ key }(\\s|$)` ) );
+		const label = li.locator( '.swi-source-label' );
+		await expect( label ).toHaveCount( 1 );
+		await expect( label.locator( 'a' ) ).toHaveAttribute( 'href', source );
+		await expect( label.locator( 'a' ) ).toContainText( `Originally posted on ${ network }` );
+	}
+	const plain = comment( page, 'plain' );
+	await expect( plain ).toHaveCount( 1 );
+	expect( await plain.getAttribute( 'class' ) ).not.toMatch( /(^|\s)swi-/ );
+	await expect( plain.locator( '.swi-source-label' ) ).toHaveCount( 0 );
+
+	const siteClasses = await page.evaluate( () => [ ...document.querySelectorAll( '[class]' ) ]
+		.flatMap( ( el ) => [ ...el.classList ] )
+		.filter( ( c ) => /^(single-post__|cr-|courtneyr)/.test( c ) ) );
+	expect( siteClasses, 'courtneyr.dev classes on the page' ).toEqual( [] );
+
+	const audit = await page.evaluate( () => {
+		const sheet = [ ...document.styleSheets ].find( ( s ) => ( s.href || '' ).includes( '/social-webmention-importer/assets/css/front.css' ) );
+		if ( ! sheet ) {
+			return { problems: [ 'front.css is not on the page' ], rules: 0 };
+		}
+		const paint = /^(color|background-color|background-image|border-(top|right|bottom|left)-color|outline-color|fill|stroke|box-shadow|text-shadow|text-decoration-color|caret-color|font-family)$/;
+		const themePaint = /^(currentcolor|inherit|initial|transparent|none|var\(--wp--preset--[a-z-]+--[a-z0-9-]+(,[^)]*)?\))$/i;
+		const problems = [];
+		let rules = 0;
+		for ( const rule of sheet.cssRules ) {
+			if ( ! ( rule instanceof CSSStyleRule ) ) {
+				problems.push( `unexpected rule ${ rule.cssText }` );
+				continue;
+			}
+			rules++;
+			for ( const selector of rule.selectorText.split( ',' ) ) {
+				if ( ! selector.includes( '.swi-' ) ) {
+					problems.push( `selector ${ selector.trim() } doesn't target plugin markup` );
+				}
+			}
+			if ( rule.cssText.includes( '--cr-' ) ) {
+				problems.push( `${ rule.selectorText } uses a --cr- token` );
+			}
+			for ( const prop of rule.style ) {
+				const value = rule.style.getPropertyValue( prop ).trim();
+				if ( paint.test( prop ) && ! themePaint.test( value ) ) {
+					problems.push( `${ rule.selectorText } ${ prop }: ${ value }` );
+				}
+				if ( prop === 'font-size' && ! /^var\(--wp--preset--font-size--/.test( value ) ) {
+					problems.push( `${ rule.selectorText } font-size: ${ value } is not a theme preset` );
+				}
+			}
+		}
+		return { problems, rules };
+	} );
+	expect( audit.rules, 'front.css rules read' ).toBeGreaterThan( 0 );
+	expect( audit.problems ).toEqual( [] );
+} );
+
+for ( const small of [ null, '1.0625rem', '0.75rem' ] ) {
+	test( `source label follows the theme's small preset (${ small || 'theme default' })`, async ( { page } ) => {
+		await open( page, small ? { swi_e2e_small: small } : {} );
+		for ( const key of Object.keys( IMPORTED ) ) {
+			const sizes = await comment( page, key ).locator( '.swi-source-label' ).evaluate( ( label ) => {
+				const probe = document.createElement( 'span' );
+				probe.style.fontSize = 'var(--wp--preset--font-size--small)';
+				label.parentElement.appendChild( probe );
+				const preset = getComputedStyle( probe ).fontSize;
+				probe.remove();
+				return { label: getComputedStyle( label ).fontSize, preset };
+			} );
+			if ( small ) {
+				expect( sizes.preset, 'override reached the preset' ).toBe( `${ parseFloat( small ) * 16 }px` );
+			}
+			expect( sizes.label, `${ key } label size` ).toBe( sizes.preset );
+		}
+	} );
+}
+
+const looks = [
+	{ name: 'default', params: {} },
+	...VARIATIONS.map( ( v ) => ( { name: v, params: { swi_e2e_variation: v } } ) ),
+	{ name: 'OS dark', params: {}, media: { colorScheme: 'dark' } },
+	{ name: 'forced colors', params: {}, media: { forcedColors: 'active' } },
+];
+for ( const look of looks ) {
+	test( `source label contrast: ${ look.name }`, async ( { page } ) => {
+		if ( look.media ) {
+			await page.emulateMedia( look.media );
+		}
+		await open( page, look.params );
+		for ( const key of Object.keys( IMPORTED ) ) {
+			const { label, control } = await labelAndControl( page, key );
+			expect( label.problem, `${ key } label measurable` ).toBeUndefined();
+			expect( label.color, `${ key } label paints like the theme's own comment link` ).toBe( control.color );
+			expect( label.text, `${ key } label text on ${ label.background }` ).toBeGreaterThanOrEqual( 4.5 );
+			expect( label.underline, `${ key } underline on ${ label.background }` ).toBeGreaterThanOrEqual( 3 );
+		}
+	} );
+}
+
+// Author colors on the Comment Content block. The label must take exactly the
+// paint the theme gives a link in that block; contrast is then the author's
+// and the theme's choice, so the label is held to whatever the control link gets.
+for ( const colors of [ 'text', 'background', 'both', 'link' ] ) {
+	test( `source label follows author colors on Comment Content: ${ colors }`, async ( { page } ) => {
+		await open( page, { swi_e2e_colors: colors } );
+		for ( const key of Object.keys( IMPORTED ) ) {
+			const { label, control } = await labelAndControl( page, key );
+			expect( label.problem ).toBeUndefined();
+			expect( control.problem ).toBeUndefined();
+			expect( label.color, `${ key } label color` ).toBe( control.color );
+			expect( label.background, `${ key } label background` ).toBe( control.background );
+			expect( label.text ).toBeGreaterThanOrEqual( Math.min( 4.5, control.text ) - 0.01 );
+		}
+	} );
+}

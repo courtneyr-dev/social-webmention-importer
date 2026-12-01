@@ -1,0 +1,6 @@
+{
+	"plugins": [ "../.." ],
+	"mappings": {
+		"wp-content/mu-plugins": "./mu-plugins"
+	}
+}
