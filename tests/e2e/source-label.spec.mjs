@@ -1,6 +1,7 @@
-// The plugin's rendered output on Twenty Twenty-Five: only its own classes,
-// only theme paint, the theme's type scale, and readable contrast over the
-// background that is actually painted behind it.
+// The plugin's rendered output on a default theme (SWI_E2E_THEME, with its
+// style variations in SWI_E2E_VARIATIONS): only its own classes, only theme
+// paint, the theme's type scale, and readable contrast over the background
+// that is actually painted behind it.
 import { test, expect } from '@playwright/test';
 
 const fixture = ( () => {
@@ -21,7 +22,14 @@ const IMPORTED = {
 	linkedin: { network: 'LinkedIn', source: 'https://www.linkedin.com/feed/update/urn:li:activity:1/' },
 	x: { network: 'X', source: 'https://x.com/example/status/1' },
 };
-const VARIATIONS = [ '01-evening', '02-noon', '03-dusk', '04-afternoon', '05-twilight', '06-morning', '07-sunrise', '08-midnight' ];
+const THEME = process.env.SWI_E2E_THEME;
+if ( ! THEME ) {
+	throw new Error( 'SWI_E2E_THEME is not set.' );
+}
+const VARIATIONS = ( process.env.SWI_E2E_VARIATIONS || '' ).split( ',' ).map( ( v ) => v.trim() ).filter( Boolean );
+if ( ! VARIATIONS.length ) {
+	throw new Error( `SWI_E2E_VARIATIONS lists no style variations for ${ THEME }.` );
+}
 const CONTROL = 'https://example.com/control';
 
 // Opens the fixture post and refuses anything that isn't it: a non-200, a
@@ -36,7 +44,7 @@ async function open( page, params = {} ) {
 	const marker = page.locator( 'script#swi-e2e-applied' );
 	await expect( marker, 'E2E theme controls are loaded' ).toHaveCount( 1 );
 	const { theme, applied } = JSON.parse( await marker.textContent() );
-	expect( theme, 'active theme' ).toBe( 'twentytwentyfive' );
+	expect( theme, 'active theme' ).toBe( THEME );
 	const asked = Object.entries( params ).map( ( [ k, v ] ) => `${ k.replace( 'swi_e2e_', '' ) }=${ v }` );
 	expect( [ ...applied ].sort(), 'every requested theme control applied' ).toEqual( asked.sort() );
 }
@@ -216,6 +224,21 @@ for ( const small of [ null, '1.0625rem', '0.75rem' ] ) {
 				expect( sizes.preset, 'override reached the preset' ).toBe( `${ parseFloat( small ) * 16 }px` );
 			}
 			expect( sizes.label, `${ key } label size` ).toBe( sizes.preset );
+		}
+	} );
+}
+
+// With no `small` preset at all the label falls back to 0.875rem. With core's
+// default sizes on, core's own `small` (13px) applies instead. Any theme value
+// is used as given; the plugin doesn't clamp it.
+for ( const [ small, expected, defined ] of [ [ 'none', '14px', false ], [ 'core', '13px', true ] ] ) {
+	test( `source label with no theme small preset (${ small })`, async ( { page } ) => {
+		await open( page, { swi_e2e_small: small } );
+		const declared = await page.evaluate( () => getComputedStyle( document.documentElement ).getPropertyValue( '--wp--preset--font-size--small' ).trim() );
+		expect( declared !== '', '--wp--preset--font-size--small defined' ).toBe( defined );
+		for ( const key of Object.keys( IMPORTED ) ) {
+			const size = await comment( page, key ).locator( '.swi-source-label' ).evaluate( ( label ) => getComputedStyle( label ).fontSize );
+			expect( size, `${ key } label size` ).toBe( expected );
 		}
 	} );
 }

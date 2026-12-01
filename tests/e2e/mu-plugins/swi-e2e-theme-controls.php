@@ -3,6 +3,9 @@
  * E2E only: lets the spec change the theme around the plugin per request.
  *
  * - swi_e2e_small=<n>rem   sets the theme's `small` font-size preset.
+ * - swi_e2e_small=none     drops the theme's `small` and core's default sizes.
+ * - swi_e2e_small=core     drops the theme's `small` and turns core's default
+ *                          sizes on, so core's 13px `small` applies.
  * - swi_e2e_variation=<s>  applies the active theme's styles/<s>.json the way
  *                          the Site Editor does (user global styles).
  * - swi_e2e_colors=<case>  gives the Comment Content block author colors:
@@ -57,7 +60,7 @@ add_filter(
 	'wp_theme_json_data_theme',
 	function ( $theme_json ) {
 		$size = isset( $_GET['swi_e2e_small'] ) ? sanitize_text_field( wp_unslash( $_GET['swi_e2e_small'] ) ) : '';
-		if ( ! preg_match( '/^[0-9]+(\.[0-9]+)?rem$/', $size ) ) {
+		if ( ! preg_match( '/^([0-9]+(\.[0-9]+)?rem|none|core)$/', $size ) ) {
 			return $theme_json;
 		}
 		// get_data() keys presets by origin; update_with() takes them unkeyed
@@ -65,6 +68,24 @@ add_filter(
 		$data  = $theme_json->get_data();
 		$sizes = $data['settings']['typography']['fontSizes'] ?? array();
 		$sizes = $sizes['theme'] ?? $sizes;
+		if ( 'none' === $size || 'core' === $size ) {
+			$kept = array_values( array_filter( $sizes, fn( $preset ) => 'small' !== ( $preset['slug'] ?? '' ) ) );
+			if ( count( $kept ) === count( $sizes ) ) {
+				return $theme_json;
+			}
+			swi_e2e_applied( 'small=' . $size );
+			return $theme_json->update_with(
+				array(
+					'version'  => $data['version'] ?? 3,
+					'settings' => array(
+						'typography' => array(
+							'fontSizes'        => $kept,
+							'defaultFontSizes' => 'core' === $size,
+						),
+					),
+				)
+			);
+		}
 		foreach ( $sizes as $i => $preset ) {
 			if ( 'small' === ( $preset['slug'] ?? '' ) ) {
 				$sizes[ $i ]['size']  = $size;
