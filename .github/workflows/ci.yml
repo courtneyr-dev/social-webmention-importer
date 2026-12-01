@@ -212,11 +212,8 @@ jobs:
           fixture=$(npx wp-env run cli --env-cwd=wp-content/plugins/social-webmention-importer wp eval-file tests/e2e/seed.php | tail -n 1)
           echo "Fixture: $fixture"
           echo "SWI_E2E_FIXTURE=$fixture" >> "$GITHUB_ENV"
-      - name: Playwright with the fixture on a 404 path (planted)
-        continue-on-error: true
-        run: SWI_E2E_FIXTURE=$(echo "$SWI_E2E_FIXTURE" | sed 's#swi-e2e#swi-e2e-missing#') npx playwright test --config playwright.config.mjs
-      - name: Playwright with no fixture (planted)
-        run: SWI_E2E_FIXTURE= npx playwright test --config playwright.config.mjs
+      - name: Playwright
+        run: npx playwright test --config playwright.config.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
