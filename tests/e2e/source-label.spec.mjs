@@ -43,11 +43,14 @@ async function open( page, params = {} ) {
 
 const comment = ( page, key ) => page.locator( `li#comment-${ fixture[ key ] }` );
 
-// Text and underline contrast for a link, over every background layer
-// between it and the first opaque fill, with opacity applied. Colors go
-// through a canvas, so oklch(), color() and system colors come back as
-// sRGB. A background image, filter or blend mode can't be composited here,
-// so it is reported as a problem instead of guessed.
+// Text and underline contrast for a link as CSS paints it. The walk covers
+// every ancestor up to the root: each one's background goes under the text,
+// underline and background pixels, then its opacity fades that whole group
+// over what is beneath it, so a translucent wrapper above an opaque fill
+// still counts. Colors go through a canvas, so oklch(), color() and system
+// colors come back as sRGB. A background image, filter, backdrop filter or
+// blend mode anywhere in the ancestry can't be composited here, so it is
+// reported as a problem instead of guessed.
 function measure( link ) {
 	const canvas = document.createElement( 'canvas' );
 	canvas.width = canvas.height = 1;
@@ -67,6 +70,7 @@ function measure( link ) {
 		}
 		return [ 0, 1, 2 ].map( ( i ) => ( top[ i ] * top[ 3 ] + bottom[ i ] * bottom[ 3 ] * ( 1 - top[ 3 ] ) ) / a ).concat( a );
 	};
+	const fade = ( c, o ) => [ c[ 0 ], c[ 1 ], c[ 2 ], c[ 3 ] * o ];
 	const lum = ( c ) => {
 		const [ r, g, b ] = c.slice( 0, 3 ).map( ( v ) => {
 			v /= 255;
@@ -84,46 +88,44 @@ function measure( link ) {
 	if ( box.width < 1 || box.height < 1 ) {
 		return { problem: `${ name( link ) } has no painted box` };
 	}
-	const layers = [];
-	let opacity = 1;
-	let node = link;
-	for ( ; node; node = node.parentElement ) {
+	const own = getComputedStyle( link );
+	let text = rgba( own.color );
+	let underline = rgba( own.textDecorationColor );
+	let background = [ 0, 0, 0, 0 ];
+	for ( let node = link; node; node = node.parentElement ) {
 		const cs = getComputedStyle( node );
 		if ( cs.backgroundImage !== 'none' ) {
 			return { problem: `background-image on ${ name( node ) }` };
 		}
-		if ( cs.filter !== 'none' || cs.mixBlendMode !== 'normal' || ( cs.backdropFilter || 'none' ) !== 'none' ) {
-			return { problem: `filter or blend mode on ${ name( node ) }` };
+		if ( cs.filter !== 'none' || ( cs.backdropFilter || 'none' ) !== 'none' ) {
+			return { problem: `filter on ${ name( node ) }` };
 		}
-		opacity *= parseFloat( cs.opacity );
-		const bg = rgba( cs.backgroundColor );
-		if ( bg[ 3 ] > 0 ) {
-			layers.push( bg );
+		if ( cs.mixBlendMode !== 'normal' ) {
+			return { problem: `blend mode on ${ name( node ) }` };
 		}
-		if ( bg[ 3 ] === 1 ) {
-			break;
+		const layer = rgba( cs.backgroundColor );
+		text = over( text, layer );
+		underline = over( underline, layer );
+		background = over( background, layer );
+		const o = parseFloat( cs.opacity );
+		if ( o < 1 ) {
+			text = fade( text, o );
+			underline = fade( underline, o );
+			background = fade( background, o );
 		}
 	}
-	let base;
-	if ( node ) {
-		base = layers.pop();
-	} else {
-		if ( /dark/.test( getComputedStyle( document.documentElement ).colorScheme ) ) {
-			return { problem: 'no opaque background, and the canvas follows a dark color-scheme' };
-		}
-		base = [ 255, 255, 255, 1 ];
+	if ( background[ 3 ] < 1 && /dark/.test( getComputedStyle( document.documentElement ).colorScheme ) ) {
+		return { problem: 'the root is not opaque, and the canvas follows a dark color-scheme' };
 	}
-	const background = layers.reduceRight( ( acc, layer ) => over( layer, acc ), base );
-	const cs = getComputedStyle( link );
-	const text = rgba( cs.color );
-	text[ 3 ] *= opacity;
-	const underline = rgba( cs.textDecorationColor );
-	underline[ 3 ] *= opacity;
+	const canvasColor = [ 255, 255, 255, 1 ];
+	text = over( text, canvasColor );
+	underline = over( underline, canvasColor );
+	background = over( background, canvasColor );
 	return {
-		color: cs.color,
+		color: own.color,
 		background: `rgb(${ background.slice( 0, 3 ).map( Math.round ).join( ', ' ) })`,
-		text: ratio( over( text, background ), background ),
-		underline: cs.textDecorationLine.includes( 'underline' ) ? ratio( over( underline, background ), background ) : null,
+		text: ratio( text, background ),
+		underline: own.textDecorationLine.includes( 'underline' ) ? ratio( underline, background ) : null,
 	};
 }
 
