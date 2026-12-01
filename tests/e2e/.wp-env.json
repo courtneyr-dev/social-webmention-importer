@@ -1,5 +1,9 @@
 {
-	"plugins": [ "../.." ],
+	"testsEnvironment": false,
+	"plugins": [
+		"https://downloads.wordpress.org/plugin/webmention.5.12.0.zip",
+		"../.."
+	],
 	"mappings": {
 		"wp-content/mu-plugins": "./mu-plugins"
 	}
