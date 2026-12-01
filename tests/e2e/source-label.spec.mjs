@@ -51,13 +51,17 @@ async function open( page, params = {} ) {
 
 const comment = ( page, key ) => page.locator( `li#comment-${ fixture[ key ] }` );
 
-// Text and underline contrast for a link as CSS paints it. The walk covers
+// Text and underline contrast for a link as CSS paints it. The link must be
+// visible (checkVisibility with visibility and opacity), its text fill must be
+// its color, and hit-testing its center must reach it, so nothing positioned
+// covers it. The walk covers
 // every ancestor up to the root: each one's background goes under the text,
 // underline and background pixels, then its opacity fades that whole group
 // over what is beneath it, so a translucent wrapper above an opaque fill
 // still counts. Colors go through a canvas, so oklch(), color() and system
-// colors come back as sRGB. A background image, filter, backdrop filter or
-// blend mode anywhere in the ancestry can't be composited here, so it is
+// colors come back as sRGB. A background image, filter, backdrop filter,
+// blend mode, clip-path or clip anywhere in the ancestry, or a ::before or
+// ::after on an ancestor that paints, can't be composited here, so it is
 // reported as a problem instead of guessed.
 function measure( link ) {
 	const canvas = document.createElement( 'canvas' );
@@ -96,7 +100,15 @@ function measure( link ) {
 	if ( box.width < 1 || box.height < 1 ) {
 		return { problem: `${ name( link ) } has no painted box` };
 	}
+	link.scrollIntoView( { block: 'center' } );
+	if ( ! link.checkVisibility( { visibilityProperty: true, opacityProperty: true, contentVisibilityAuto: true } ) ) {
+		return { problem: `${ name( link ) } is not visible (visibility, opacity 0, display or content-visibility)` };
+	}
 	const own = getComputedStyle( link );
+	const fill = rgba( own.webkitTextFillColor || own.color );
+	if ( fill.join() !== rgba( own.color ).join() ) {
+		return { problem: `${ name( link ) } text fill ${ own.webkitTextFillColor } differs from color ${ own.color }` };
+	}
 	let text = rgba( own.color );
 	let underline = rgba( own.textDecorationColor );
 	let background = [ 0, 0, 0, 0 ];
@@ -111,6 +123,18 @@ function measure( link ) {
 		if ( cs.mixBlendMode !== 'normal' ) {
 			return { problem: `blend mode on ${ name( node ) }` };
 		}
+		if ( cs.clipPath !== 'none' || ( cs.clip && cs.clip !== 'auto' ) ) {
+			return { problem: `clip-path or clip on ${ name( node ) }` };
+		}
+		for ( const pe of [ '::before', '::after' ] ) {
+			const ps = getComputedStyle( node, pe );
+			if ( ps.content === 'none' || ps.content === 'normal' ) {
+				continue;
+			}
+			if ( rgba( ps.backgroundColor )[ 3 ] > 0 || ps.backgroundImage !== 'none' || ps.opacity !== '1' || ps.filter !== 'none' || ( ps.backdropFilter || 'none' ) !== 'none' ) {
+				return { problem: `${ pe } paints on ${ name( node ) }` };
+			}
+		}
 		const layer = rgba( cs.backgroundColor );
 		text = over( text, layer );
 		underline = over( underline, layer );
@@ -121,6 +145,11 @@ function measure( link ) {
 			underline = fade( underline, o );
 			background = fade( background, o );
 		}
+	}
+	const rect = link.getClientRects()[ 0 ] || box;
+	const hit = document.elementFromPoint( rect.left + rect.width / 2, rect.top + rect.height / 2 );
+	if ( ! hit || ! ( hit === link || link.contains( hit ) ) ) {
+		return { problem: `${ name( link ) } is covered by ${ hit ? name( hit ) : 'nothing hit-testable' } at its center` };
 	}
 	if ( background[ 3 ] < 1 && /dark/.test( getComputedStyle( document.documentElement ).colorScheme ) ) {
 		return { problem: 'the root is not opaque, and the canvas follows a dark color-scheme' };
@@ -142,6 +171,7 @@ async function labelAndControl( page, key ) {
 	await expect( li, `comment ${ key }` ).toHaveCount( 1 );
 	const label = li.locator( '.swi-source-label a' );
 	await expect( label, `${ key } source label` ).toHaveCount( 1 );
+	await expect( label, `${ key } source label` ).toBeVisible();
 	const control = li.locator( `.wp-block-comment-content p:not(.swi-source-label) a[href="${ CONTROL }"]` );
 	await expect( control, `${ key } control link` ).toHaveCount( 1 );
 	return { label: await label.evaluate( measure ), control: await control.evaluate( measure ) };
@@ -174,7 +204,7 @@ test( 'imported comments carry only plugin classes and plugin-scoped CSS', async
 		if ( ! sheet ) {
 			return { problems: [ 'front.css is not on the page' ], rules: 0 };
 		}
-		const paint = /^(color|background-color|background-image|border-(top|right|bottom|left)-color|outline-color|fill|stroke|box-shadow|text-shadow|text-decoration-color|caret-color|font-family)$/;
+		const paint = /^(color|background-color|background-image|border-(top|right|bottom|left)-color|outline-color|fill|stroke|box-shadow|text-shadow|text-decoration-color|-webkit-text-fill-color|caret-color|font-family)$/;
 		const themePaint = /^(currentcolor|inherit|initial|transparent|none|var\(--wp--preset--[a-z-]+--[a-z0-9-]+(,[^)]*)?\))$/i;
 		const problems = [];
 		let rules = 0;
@@ -196,6 +226,9 @@ test( 'imported comments carry only plugin classes and plugin-scoped CSS', async
 				const value = rule.style.getPropertyValue( prop ).trim();
 				if ( paint.test( prop ) && ! themePaint.test( value ) ) {
 					problems.push( `${ rule.selectorText } ${ prop }: ${ value }` );
+				}
+				if ( /^text-decoration-(style|thickness)$/.test( prop ) && value !== 'initial' ) {
+					problems.push( `${ rule.selectorText } ${ prop }: ${ value } overrides the theme's underline` );
 				}
 				if ( prop === 'font-size' && ! /^var\(--wp--preset--font-size--/.test( value ) ) {
 					problems.push( `${ rule.selectorText } font-size: ${ value } is not a theme preset` );
