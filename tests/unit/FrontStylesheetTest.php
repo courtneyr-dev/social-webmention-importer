@@ -41,7 +41,7 @@ class FrontStylesheetTest extends WP_UnitTestCase {
 		$rules = array();
 		foreach ( $blocks as $block ) {
 			$declarations = array();
-			foreach ( explode( ';', $block[2] ) as $declaration ) {
+			foreach ( $this->split_declarations( $block[2] ) as $declaration ) {
 				$parts = explode( ':', $declaration, 2 );
 				if ( 2 === count( $parts ) && '' !== trim( $parts[0] ) ) {
 					$declarations[] = array( strtolower( trim( $parts[0] ) ), trim( $parts[1] ) );
@@ -53,6 +53,46 @@ class FrontStylesheetTest extends WP_UnitTestCase {
 			);
 		}
 		return $rules;
+	}
+
+	/**
+	 * Split a declaration block on `;`, but not inside quotes or parentheses,
+	 * so `url("data:image/svg+xml;utf8,…")` stays one value.
+	 *
+	 * @param string $body Declaration block.
+	 * @return string[]
+	 */
+	private function split_declarations( $body ) {
+		$parts = array();
+		$part  = '';
+		$quote = '';
+		$depth = 0;
+		$len   = strlen( $body );
+		for ( $i = 0; $i < $len; $i++ ) {
+			$char = $body[ $i ];
+			if ( '' !== $quote ) {
+				if ( '\\' === $char && $i + 1 < $len ) {
+					$part .= $char . $body[ ++$i ];
+					continue;
+				}
+				if ( $char === $quote ) {
+					$quote = '';
+				}
+			} elseif ( '"' === $char || "'" === $char ) {
+				$quote = $char;
+			} elseif ( '(' === $char ) {
+				++$depth;
+			} elseif ( ')' === $char && $depth > 0 ) {
+				--$depth;
+			} elseif ( ';' === $char && 0 === $depth ) {
+				$parts[] = $part;
+				$part    = '';
+				continue;
+			}
+			$part .= $char;
+		}
+		$parts[] = $part;
+		return $parts;
 	}
 
 	/**
@@ -87,6 +127,12 @@ class FrontStylesheetTest extends WP_UnitTestCase {
 				}
 				if ( 'font' === $property && 'inherit' !== strtolower( $value ) ) {
 					$problems[] = "font shorthand: {$where}";
+				}
+				if ( 'text-decoration-style' === $property || 'text-decoration-thickness' === $property ) {
+					$problems[] = "underline override: {$where}";
+				}
+				if ( 'text-decoration' === $property && preg_match( '/(?<![\w-])(wavy|dotted|dashed|double|from-font|[0-9.]+(px|em|rem|%))(?![\w-])/i', $value ) ) {
+					$problems[] = "underline override: {$where}";
 				}
 				if ( 'font-size' === $property && ! preg_match( '/^var\(--wp--preset--font-size--[a-z0-9-]+(,\s*[0-9.]+rem)?\)$/', $value ) ) {
 					$problems[] = "font size: {$where}";
@@ -148,6 +194,12 @@ class FrontStylesheetTest extends WP_UnitTestCase {
 			'font size literal'        => array( '.swi-a { font-size: 14px; }' ),
 			'last without semicolon'   => array( '.swi-a { margin: 0; color: #000 }' ),
 			'only without semicolon'   => array( '.swi-a{color:navy}' ),
+			'hex after a data URI'     => array( '.swi-a { background: url("data:image/svg+xml;utf8,<svg/>") #241c4a; }' ),
+			'data URI then a color'    => array( ".swi-a { background-image: url('data:a;b,c'); color: #000 }" ),
+			'text fill literal'        => array( '.swi-a { -webkit-text-fill-color: transparent; -webkit-text-fill-color: #000; }' ),
+			'underline style'          => array( '.swi-a a { text-decoration-style: wavy; }' ),
+			'underline thickness'      => array( '.swi-a a { text-decoration-thickness: 3px; }' ),
+			'underline shorthand'      => array( '.swi-a a { text-decoration: underline dotted; }' ),
 		);
 	}
 
