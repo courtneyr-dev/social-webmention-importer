@@ -296,35 +296,56 @@ for ( const colors of [ 'text', 'background', 'both', 'link' ] ) {
 	} );
 }
 
-// The evaluator itself. A black link on an opaque white paragraph inside a
-// wrapper at opacity 0.2 paints at about 1.61:1 over white, not 21:1, so the
-// walk can't stop at the paragraph. Effects it can't composite above the
-// opaque fill must make the measurement fail, not pass.
+// The evaluator itself, on probes injected into the fixture page. A clean
+// black link on white measures 21:1. A wrapper at opacity 0.2 above the
+// opaque paragraph paints about 1.61:1, so the walk can't stop at the
+// paragraph. Anything that hides the text, paints over it, or can't be
+// composited must make the measurement fail, not pass.
 for ( const probe of [
+	{ name: 'clean control', expect: { text: 21 } },
 	{ name: 'group opacity above the opaque fill', wrapper: 'opacity:0.2', expect: { text: 1.61 } },
 	{ name: 'filter above the opaque fill', wrapper: 'filter:blur(0px) contrast(0.2)', expect: { problem: /filter/ } },
+	{ name: 'backdrop filter above the opaque fill', wrapper: 'backdrop-filter:blur(2px)', expect: { problem: /filter/ } },
 	{ name: 'blend mode above the opaque fill', wrapper: 'mix-blend-mode:difference', expect: { problem: /blend/ } },
+	{ name: 'visibility hidden', link: 'visibility:hidden', expect: { problem: /visible/ } },
+	{ name: 'clip-path inset(50%)', link: 'clip-path:inset(50%)', expect: { problem: /clip/ } },
+	{ name: 'transparent text fill', link: '-webkit-text-fill-color:transparent', expect: { problem: /fill/ } },
+	{ name: 'ancestor at opacity 0', wrapper: 'opacity:0', expect: { problem: /visible/ } },
+	{ name: 'white ::after at opacity 0.8 over the text', wrapper: 'position:relative', sheet: '.swi-probe-wrap::after{content:"";position:absolute;inset:0;background:#fff;opacity:.8}', expect: { problem: /::after/ } },
+	{ name: 'translucent white ::before over the text', wrapper: 'position:relative', sheet: '.swi-probe-wrap::before{content:"";position:absolute;inset:0;z-index:1;background:rgb(255 255 255/.85)}', expect: { problem: /::before/ } },
+	{ name: 'positioned sibling over the text', sibling: 'position:absolute;inset:0;background:rgb(255 255 255/.85)', expect: { problem: /covered/ } },
 ] ) {
 	test( `contrast evaluator: ${ probe.name }`, async ( { page } ) => {
 		await open( page );
-		const result = await page.evaluate( ( [ src, wrapperCss ] ) => {
+		const result = await page.evaluate( ( [ src, p ] ) => {
 			const run = new Function( `return (${ src })` )();
+			if ( p.sheet ) {
+				const style = document.createElement( 'style' );
+				style.textContent = p.sheet;
+				document.head.append( style );
+			}
 			const wrap = document.createElement( 'div' );
-			wrap.style.cssText = wrapperCss;
-			const p = document.createElement( 'p' );
-			p.style.cssText = 'background:#fff;color:#000;margin:0';
+			wrap.className = 'swi-probe-wrap';
+			wrap.style.cssText = p.wrapper || '';
+			const para = document.createElement( 'p' );
+			para.style.cssText = 'background:#fff;color:#000;margin:0';
 			const a = document.createElement( 'a' );
 			a.href = '#probe';
 			a.textContent = 'probe link';
-			a.style.cssText = 'color:#000;text-decoration:underline';
-			p.append( a );
-			wrap.append( p );
+			a.style.cssText = `color:#000;text-decoration:underline;${ p.link || '' }`;
+			para.append( a );
+			wrap.append( para );
 			const host = document.createElement( 'div' );
-			host.style.cssText = 'background:#fff';
+			host.style.cssText = 'background:#fff;position:relative';
 			host.append( wrap );
+			if ( p.sibling ) {
+				const cover = document.createElement( 'div' );
+				cover.style.cssText = p.sibling;
+				host.append( cover );
+			}
 			document.body.prepend( host );
 			return run( a );
-		}, [ measure.toString(), probe.wrapper ] );
+		}, [ measure.toString(), probe ] );
 		if ( probe.expect.problem ) {
 			expect( result.problem, 'measurement refused' ).toMatch( probe.expect.problem );
 		} else {
