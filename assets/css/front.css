@@ -25,3 +25,7 @@
 .comment.swi-no-avatar .wp-block-avatar {
 	display: none;
 }
+
+.swi-source-label a {
+	color: #241c4a;
+}
