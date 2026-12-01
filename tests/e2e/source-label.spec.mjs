@@ -256,3 +256,41 @@ for ( const colors of [ 'text', 'background', 'both', 'link' ] ) {
 		}
 	} );
 }
+
+// The evaluator itself. A black link on an opaque white paragraph inside a
+// wrapper at opacity 0.2 paints at about 1.61:1 over white, not 21:1, so the
+// walk can't stop at the paragraph. Effects it can't composite above the
+// opaque fill must make the measurement fail, not pass.
+for ( const probe of [
+	{ name: 'group opacity above the opaque fill', wrapper: 'opacity:0.2', expect: { text: 1.61 } },
+	{ name: 'filter above the opaque fill', wrapper: 'filter:blur(0px) contrast(0.2)', expect: { problem: /filter/ } },
+	{ name: 'blend mode above the opaque fill', wrapper: 'mix-blend-mode:difference', expect: { problem: /blend/ } },
+] ) {
+	test( `contrast evaluator: ${ probe.name }`, async ( { page } ) => {
+		await open( page );
+		const result = await page.evaluate( ( [ src, wrapperCss ] ) => {
+			const run = new Function( `return (${ src })` )();
+			const wrap = document.createElement( 'div' );
+			wrap.style.cssText = wrapperCss;
+			const p = document.createElement( 'p' );
+			p.style.cssText = 'background:#fff;color:#000;margin:0';
+			const a = document.createElement( 'a' );
+			a.href = '#probe';
+			a.textContent = 'probe link';
+			a.style.cssText = 'color:#000;text-decoration:underline';
+			p.append( a );
+			wrap.append( p );
+			const host = document.createElement( 'div' );
+			host.style.cssText = 'background:#fff';
+			host.append( wrap );
+			document.body.prepend( host );
+			return run( a );
+		}, [ measure.toString(), probe.wrapper ] );
+		if ( probe.expect.problem ) {
+			expect( result.problem, 'measurement refused' ).toMatch( probe.expect.problem );
+		} else {
+			expect( result.problem, 'measurable' ).toBeUndefined();
+			expect( Math.abs( result.text - probe.expect.text ), `text ratio ${ result.text }` ).toBeLessThan( 0.05 );
+		}
+	} );
+}
