@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- The "Originally posted on …" label takes its size from the theme's
+  `small` font-size preset: `var(--wp--preset--font-size--small, 0.875rem)`.
+  A theme without its own `small` gets core's, 13px: WordPress prints
+  core's `small` variable even when the theme turns core's default sizes
+  off. The 0.875rem fallback applies only where that variable doesn't exist
+  at all. Whatever size the theme sets is used as given, 0rem or 4rem
+  included; the plugin doesn't clamp it.
+- Front-end styles carry no LinkedIn badge and no theme classes (since
+  #18). A theme that wants a network badge keys it off
+  `.swi-provider-{provider}`.
+
 ## 0.6.0 — 2026-11-16
 
 Two agent abilities for the WordPress Abilities API. Both register only

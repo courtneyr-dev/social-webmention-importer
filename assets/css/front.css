@@ -2,19 +2,20 @@
  * Social Webmention Importer — front-end styles.
  *
  * Styles only the plugin's own markup, so it inherits whatever theme the
- * site runs. Imported comments carry .swi-provider-{provider} (via
- * comment_class); a theme that paints network badges can key a LinkedIn
- * badge off .swi-provider-linkedin in its own stylesheet.
+ * site runs: sizes come from the theme's presets and colors from the theme.
+ * Imported comments carry .swi-provider-{provider} (via comment_class); a
+ * theme that paints network badges can key a LinkedIn badge off
+ * .swi-provider-linkedin in its own stylesheet.
  */
 
 .swi-source-label {
 	margin-top: 0.75em;
-	font-size: 0.875rem;
+	font-size: var(--wp--preset--font-size--small, 0.875rem);
 	opacity: 1;
 }
 
 .swi-source-label a {
-	text-decoration: underline;
+	text-decoration-line: underline;
 	text-underline-offset: 0.15em;
 }
 
