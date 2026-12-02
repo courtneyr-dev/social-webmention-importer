@@ -15,7 +15,7 @@
 }
 
 .swi-source-label a {
-	text-decoration: underline;
+	text-decoration-line: underline;
 	text-underline-offset: 0.15em;
 }
 

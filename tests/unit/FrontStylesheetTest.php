@@ -100,8 +100,9 @@ class FrontStylesheetTest extends WP_UnitTestCase {
 	 *
 	 * Any property counts, shorthands included: no color literal (hex, color
 	 * function or named color) and no custom property other than a WordPress
-	 * preset. Font families come from a preset or inherit; font sizes come
-	 * from a preset; the `font` shorthand only inherits.
+	 * preset. Text color and text fill are never transparent. Font families
+	 * come from a preset or inherit; font sizes come from a preset; the `font`
+	 * shorthand only inherits.
 	 *
 	 * @param string $css Stylesheet.
 	 * @return string[]
@@ -121,6 +122,9 @@ class FrontStylesheetTest extends WP_UnitTestCase {
 							$problems[] = "non-preset variable {$var}: {$where}";
 						}
 					}
+				}
+				if ( ( 'color' === $property || '-webkit-text-fill-color' === $property ) && preg_match( '/(?<![\w-])transparent(?![\w-])/i', $value ) ) {
+					$problems[] = "transparent ink: {$where}";
 				}
 				if ( 'font-family' === $property && ! preg_match( '/^(inherit|var\(--wp--preset--font-family--[a-z0-9-]+\))$/i', $value ) ) {
 					$problems[] = "font family: {$where}";

@@ -51,18 +51,17 @@ async function open( page, params = {} ) {
 
 const comment = ( page, key ) => page.locator( `li#comment-${ fixture[ key ] }` );
 
-// Text and underline contrast for a link as CSS paints it. The link must be
-// visible (checkVisibility with visibility and opacity), its text fill must be
-// its color, and hit-testing its center must reach it, so nothing positioned
-// covers it. The walk covers
-// every ancestor up to the root: each one's background goes under the text,
-// underline and background pixels, then its opacity fades that whole group
-// over what is beneath it, so a translucent wrapper above an opaque fill
-// still counts. Colors go through a canvas, so oklch(), color() and system
-// colors come back as sRGB. A background image, filter, backdrop filter,
-// blend mode, clip-path or clip anywhere in the ancestry, or a ::before or
-// ::after on an ancestor that paints, can't be composited here, so it is
-// reported as a problem instead of guessed.
+// Text and underline contrast for a link, from computed styles composited over
+// the link's whole ancestry: each ancestor's background goes under the text,
+// underline and background pixels, then its opacity fades that group. Colors
+// go through a canvas, so oklch(), color() and system colors come back as
+// sRGB. It refuses the compositing it can detect: a link that fails
+// checkVisibility (visibility, opacity), a text fill unlike its color, and,
+// on any ancestor, a background image, filter, backdrop filter, blend mode,
+// clip-path or clip, or a painting ::before or ::after, and a cover that
+// hit-testing finds at the link's center. It doesn't prove the link is free
+// of every overlay: a pointer-events:none cover or one that misses the center
+// escapes it. Overlays are theme paint; SWI ships none.
 function measure( link ) {
 	const canvas = document.createElement( 'canvas' );
 	canvas.width = canvas.height = 1;
