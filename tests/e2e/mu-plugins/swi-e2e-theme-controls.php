@@ -7,6 +7,8 @@
  * - swi_e2e_small=core     drops the theme's `small`, core default sizes on.
  * - swi_e2e_variation=<s>  applies the active theme's styles/<s>.json the way
  *                          the Site Editor does (user global styles).
+ * - swi_e2e_underline=1    adds a theme rule giving comment links a wavy #555
+ *                          3px underline.
  * - swi_e2e_colors=<case>  gives the Comment Content block author colors:
  *                          text, background, both or link.
  *
@@ -145,4 +147,16 @@ add_filter(
 		return $block;
 	},
 	5
+);
+
+add_action(
+	'wp_head',
+	function () {
+		if ( empty( $_GET['swi_e2e_underline'] ) ) {
+			return;
+		}
+		echo '<style id="swi-e2e-underline">:where(.wp-block-comment-content) a { text-decoration: underline wavy #555 3px; }</style>';
+		swi_e2e_applied( 'underline=1' );
+	},
+	1000
 );

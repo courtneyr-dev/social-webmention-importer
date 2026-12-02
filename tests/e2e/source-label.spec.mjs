@@ -324,6 +324,24 @@ for ( const look of looks ) {
 	} );
 }
 
+// A theme's underline (style, color, thickness) must reach the label link as
+// it reaches a plain link in the same comment: the plugin sets only the line.
+test( 'source label keeps the theme underline style, color and thickness', async ( { page } ) => {
+	await open( page, { swi_e2e_underline: '1' } );
+	for ( const key of Object.keys( IMPORTED ) ) {
+		const li = comment( page, key );
+		const read = ( el ) => {
+			const cs = getComputedStyle( el );
+			return { line: cs.textDecorationLine, style: cs.textDecorationStyle, color: cs.textDecorationColor, thickness: cs.textDecorationThickness };
+		};
+		const label = await li.locator( '.swi-source-label a' ).evaluate( read );
+		const control = await li.locator( `.wp-block-comment-content p:not(.swi-source-label) a[href="${ CONTROL }"]` ).evaluate( read );
+		expect( control.style, 'the planted theme underline reached the control link' ).toBe( 'wavy' );
+		expect( label.line, `${ key } label underline line` ).toContain( 'underline' );
+		expect( { style: label.style, color: label.color, thickness: label.thickness }, `${ key } label underline` ).toEqual( { style: control.style, color: control.color, thickness: control.thickness } );
+	}
+} );
+
 // Author colors on the Comment Content block. The label must take exactly the
 // paint the theme gives a link in that block; contrast is then the author's
 // and the theme's choice, so the label is held to whatever the control link gets.
@@ -359,8 +377,12 @@ for ( const probe of [
 	{ name: 'white ::after at opacity 0.8 over the text', wrapper: 'position:relative', sheet: '.swi-probe-wrap::after{content:"";position:absolute;inset:0;background:#fff;opacity:.8}', expect: { problem: /::after/ } },
 	{ name: 'translucent white ::before over the text', wrapper: 'position:relative', sheet: '.swi-probe-wrap::before{content:"";position:absolute;inset:0;z-index:1;background:rgb(255 255 255/.85)}', expect: { problem: /::before/ } },
 	{ name: 'positioned sibling over the text', sibling: 'position:absolute;inset:0;background:rgb(255 255 255/.85)', expect: { problem: /covered/ } },
+	// Known limit, not fixed: a cover with pointer-events:none passes the
+	// single-point hit test, so the evaluator reads 21:1 where about 1.41:1
+	// is painted. Overlays are theme paint; SWI ships none.
+	{ name: 'pointer-events:none sibling over the text (known limit)', sibling: 'position:absolute;inset:0;pointer-events:none;background:rgb(255 255 255/.85)', expect: { problem: /covered/ }, limit: 'a pointer-events:none cover escapes the single-point hit test' },
 ] ) {
-	test( `contrast evaluator: ${ probe.name }`, async ( { page } ) => {
+	( probe.limit ? test.fixme : test )( `contrast evaluator: ${ probe.name }`, async ( { page } ) => {
 		await open( page );
 		const result = await page.evaluate( ( [ src, p ] ) => {
 			const run = new Function( `return (${ src })` )();

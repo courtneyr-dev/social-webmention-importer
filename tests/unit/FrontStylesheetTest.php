@@ -200,6 +200,8 @@ class FrontStylesheetTest extends WP_UnitTestCase {
 			'underline style'          => array( '.swi-a a { text-decoration-style: wavy; }' ),
 			'underline thickness'      => array( '.swi-a a { text-decoration-thickness: 3px; }' ),
 			'underline shorthand'      => array( '.swi-a a { text-decoration: underline dotted; }' ),
+			'transparent text fill'    => array( '.swi-a a { -webkit-text-fill-color: transparent; }' ),
+			'transparent color'        => array( '.swi-a a { color: transparent; }' ),
 		);
 	}
 
