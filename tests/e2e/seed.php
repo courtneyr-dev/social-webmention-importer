@@ -120,6 +120,7 @@ if ( in_array( 'admin-retry', $args ?? array(), true ) ) {
 	$swi_e2e_error->source_url     = 'bad source URL';
 	$swi_e2e_error->canonical_url  = '';
 	$swi_e2e_error->error          = 'Review fixture error';
+
 	$swi_e2e_other_error             = clone $swi_e2e_error;
 	$swi_e2e_other_error->source_url = 'another bad source URL';
 	set_transient(
