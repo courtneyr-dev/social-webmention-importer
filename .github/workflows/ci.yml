@@ -215,7 +215,7 @@ jobs:
           npx wp-env run cli wp user update admin --user_pass=password
           npx wp-env run cli --env-cwd=wp-content/plugins/social-webmention-importer wp eval-file tests/e2e/seed.php admin-retry
       - name: Exercise the retry form with the keyboard
-        run: npx playwright test --config playwright.config.mjs --project chromium admin-retry-preview.spec.mjs
+        run: npx playwright test --config playwright.config.mjs --project=chromium admin-retry-preview.spec.mjs
       - name: Verify WordPress saved no new comments
         run: |
           post_id=$(npx wp-env run cli wp post list --name=swi-e2e --field=ID | tail -n 1)
