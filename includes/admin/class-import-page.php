@@ -571,7 +571,7 @@ class Import_Page {
 				<p>
 					<label for="<?php echo esc_attr( $id( 'source_url' ) ); ?>"><?php esc_html_e( 'Source URL', 'social-webmention-importer' ); ?></label>
 					<input type="text" inputmode="url" id="<?php echo esc_attr( $id( 'source_url' ) ); ?>" name="<?php echo esc_attr( $field( 'source_url' ) ); ?>"
-						value="<?php echo esc_attr( $saved['source_url'] ?? $record->source_url ); ?>" aria-describedby="<?php echo esc_attr( $id( 'error' ) ); ?>" />
+						value="<?php echo esc_attr( str_replace( '&', '&amp;', $saved['source_url'] ?? $record->source_url ) ); ?>" aria-describedby="<?php echo esc_attr( $id( 'error' ) ); ?>" />
 					<button type="submit" class="button" name="swi_retry_preview" value="<?php echo esc_attr( $index ); ?>" formnovalidate><?php esc_html_e( 'Preview again', 'social-webmention-importer' ); ?></button>
 				</p>
 				<p><a href="<?php echo esc_url( $record->source_url ); ?>" rel="noopener"><?php esc_html_e( 'Open the source', 'social-webmention-importer' ); ?></a></p>
