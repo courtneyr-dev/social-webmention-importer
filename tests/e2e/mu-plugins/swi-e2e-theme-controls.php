@@ -155,7 +155,11 @@ add_action(
 		if ( empty( $_GET['swi_e2e_underline'] ) ) {
 			return;
 		}
-		echo '<style id="swi-e2e-underline">:where(.wp-block-comment-content) a { text-decoration: underline wavy #555 3px; }</style>';
+		$priority = 'ipsum' === get_stylesheet() ? ' !important' : '';
+		printf(
+			'<style id="swi-e2e-underline">:where(.wp-block-comment-content) a { text-decoration-line: underline; text-decoration-color: #555; text-decoration-style: wavy%1$s; text-decoration-thickness: 3px%1$s; }</style>',
+			esc_html( $priority )
+		);
 		swi_e2e_applied( 'underline=1' );
 	},
 	1000

@@ -381,7 +381,8 @@ for ( const probe of [
 	{ name: 'ancestor at opacity 0', wrapper: 'opacity:0', expect: { problem: /visible/ } },
 	{ name: 'white ::after at opacity 0.8 over the text', wrapper: 'position:relative', sheet: '.swi-probe-wrap::after{content:"";position:absolute;inset:0;background:#fff;opacity:.8}', expect: { problem: /::after/ } },
 	{ name: 'translucent white ::before over the text', wrapper: 'position:relative', sheet: '.swi-probe-wrap::before{content:"";position:absolute;inset:0;z-index:1;background:rgb(255 255 255/.85)}', expect: { problem: /::before/ } },
-	{ name: 'transparent ::before over the text', wrapper: 'position:relative', sheet: '.swi-probe-wrap::before{content:"";position:absolute;inset:0;background:#fff;opacity:0}', expect: { text: 21 } },
+	{ name: 'transparent ::before allows hit testing through it', wrapper: 'position:relative', sheet: '.swi-probe-wrap::before{content:"";position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}', expect: { text: 21 } },
+	{ name: 'transparent ::before intercepts hit testing', wrapper: 'position:relative', sheet: '.swi-probe-wrap::before{content:"";position:absolute;inset:0;background:#fff;opacity:0}', expect: { problem: /covered/ } },
 	{ name: 'positioned sibling over the text', sibling: 'position:absolute;inset:0;background:rgb(255 255 255/.85)', expect: { problem: /covered/ } },
 	// Known limit, not fixed: a cover with pointer-events:none passes the
 	// single-point hit test, so the evaluator reads 21:1 where about 1.41:1
