@@ -267,7 +267,7 @@ class Import_Controller {
 	 * Review controls to restore after Update preview.
 	 *
 	 * @param int[]   $indexes Batch row indexes.
-	 * @param array[] $rows    Submitted rows. A filtered-out row's include box is disabled, so it stays unselected.
+	 * @param array[] $rows    Submitted review choices and source URL drafts.
 	 * @param array   $post    Unslashed request fields.
 	 * @return array
 	 */
@@ -276,11 +276,18 @@ class Import_Controller {
 			'rows'              => array_combine(
 				$indexes,
 				array_map(
-					static fn( $index ) => array(
-						'import'            => ! empty( $rows[ $index ]['import'] ),
-						'confirm_curated'   => ! empty( $rows[ $index ]['confirm_curated'] ),
-						'remember_identity' => ! empty( $rows[ $index ]['remember_identity'] ),
-					),
+					static function ( $index ) use ( $rows ) {
+						$row   = $rows[ $index ] ?? array();
+						$state = array(
+							'import'            => ! empty( $row['import'] ),
+							'confirm_curated'   => ! empty( $row['confirm_curated'] ),
+							'remember_identity' => ! empty( $row['remember_identity'] ),
+						);
+						if ( isset( $row['source_url'] ) && is_string( $row['source_url'] ) ) {
+							$state['source_url'] = wp_check_invalid_utf8( $row['source_url'] );
+						}
+						return $state;
+					},
 					$indexes
 				)
 			),

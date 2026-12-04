@@ -115,7 +115,13 @@
 		var form = queue.closest( 'form' );
 		form.querySelectorAll( '[name="swi_update_preview"], [name="swi_retry_preview"]' ).forEach( function ( button ) {
 			button.addEventListener( 'click', function () {
-				cards.forEach( ( card ) => ( card.disabled = false ) );
+				cards.forEach( function ( card ) {
+					card.disabled = false;
+					var include = card.querySelector( '[data-swi-include]' );
+					if ( include ) {
+						include.disabled = false;
+					}
+				} );
 			} );
 		} );
 		form.querySelector( '[name="submit"]' ).addEventListener( 'click', function () {
