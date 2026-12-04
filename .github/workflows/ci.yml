@@ -215,4 +215,4 @@ jobs:
           npx wp-env run cli wp user update admin --user_pass=password
           npx wp-env run cli --env-cwd=wp-content/plugins/social-webmention-importer wp eval-file tests/e2e/seed.php admin-tokens
       - name: Measure importer admin paint
-        run: npx playwright test --config playwright.config.mjs --project chromium admin-color-tokens.spec.mjs
+        run: npx playwright test --config playwright.config.mjs --project=chromium admin-color-tokens.spec.mjs
