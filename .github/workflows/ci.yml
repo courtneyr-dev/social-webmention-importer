@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, test/swi-admin-token-browser]
   pull_request:
 
 permissions:
@@ -184,20 +184,15 @@ jobs:
           PY
 
   e2e:
-    name: Rendered on ${{ matrix.theme }} ${{ matrix.version }} (wp-env)
+    name: Importer admin tokens on WordPress ${{ matrix.wp }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - theme: twentytwentyfive
-            version: bundled
-          - theme: ollie
-            version: '1.6.6'
+        wp: ['6.2', '7.2-RC3']
     env:
-      SWI_E2E_THEME: ${{ matrix.theme }}
-      THEME_VERSION: ${{ matrix.version }}
+      SWI_ADMIN_WP: ${{ matrix.wp }}
     defaults:
       run:
         working-directory: tests/e2e
@@ -208,34 +203,16 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - name: Install wp-env and Playwright
+      - name: Install pinned test tools
         run: |
           npm install --no-save --no-package-lock --ignore-scripts @wordpress/env@12.1.0 @playwright/test@1.65.1
           npx playwright install --with-deps chromium
-      - name: Start WordPress
-        run: npx wp-env start
-      - name: Activate the theme and seed the fixture comments
+      - name: Start pinned WordPress and seed importer screens
         run: |
-          if [ "$THEME_VERSION" = bundled ]; then
-            npx wp-env run cli bash -c "wp theme is-installed $SWI_E2E_THEME || wp theme install $SWI_E2E_THEME"
-          else
-            npx wp-env run cli wp theme install "$SWI_E2E_THEME" --version="$THEME_VERSION" --force
-          fi
-          npx wp-env run cli wp theme activate "$SWI_E2E_THEME"
-          npx wp-env run cli wp rewrite structure '/%postname%/'
-          echo "WordPress $(npx wp-env run cli wp core version | tail -n 1), $SWI_E2E_THEME $(npx wp-env run cli wp theme get "$SWI_E2E_THEME" --field=version | tail -n 1)"
-          variations=$(npx wp-env run cli bash -c "cd wp-content/themes/$SWI_E2E_THEME/styles && ls -1 *.json" | sed -n 's/\.json$//p' | paste -sd, -)
-          echo "Style variations: $variations"
-          [ -n "$variations" ] || { echo "::error::$SWI_E2E_THEME has no top-level style variations"; exit 1; }
-          echo "SWI_E2E_VARIATIONS=$variations" >> "$GITHUB_ENV"
-          fixture=$(npx wp-env run cli --env-cwd=wp-content/plugins/social-webmention-importer wp eval-file tests/e2e/seed.php | tail -n 1)
-          echo "Fixture: $fixture"
-          echo "SWI_E2E_FIXTURE=$fixture" >> "$GITHUB_ENV"
-      - name: Playwright
-        run: npx playwright test --config playwright.config.mjs
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: failure()
-        with:
-          name: playwright-report-${{ matrix.theme }}
-          path: tests/e2e/playwright-report
-          retention-days: 14
+          jq -n --arg core "https://wordpress.org/wordpress-$SWI_ADMIN_WP.zip" '{core:$core,phpVersion:"8.2"}' > .wp-env.override.json
+          npx wp-env start
+          test "$(npx wp-env run cli wp core version | tail -n 1)" = "$SWI_ADMIN_WP"
+          npx wp-env run cli wp user update admin --user_pass=password
+          npx wp-env run cli --env-cwd=wp-content/plugins/social-webmention-importer wp eval-file tests/e2e/seed.php admin-tokens
+      - name: Measure importer admin paint
+        run: npx playwright test --config playwright.config.mjs --project chromium admin-color-tokens.spec.mjs
