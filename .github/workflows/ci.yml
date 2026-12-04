@@ -251,3 +251,75 @@ jobs:
           name: playwright-report-${{ matrix.theme }}
           path: tests/e2e/playwright-report
           retention-days: 14
+
+  admin-color-tokens:
+    name: Importer admin tokens on WordPress ${{ matrix.wp }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        wp: ['6.2', '7.2-RC3']
+    env:
+      SWI_ADMIN_WP: ${{ matrix.wp }}
+    defaults:
+      run:
+        working-directory: tests/e2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Install pinned test tools
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts @wordpress/env@12.1.0 @playwright/test@1.65.1
+          npx playwright install --with-deps chromium
+      - name: Start pinned WordPress and seed importer screens
+        run: |
+          jq -n --arg core "https://wordpress.org/wordpress-$SWI_ADMIN_WP.zip" '{core:$core,phpVersion:"8.2"}' > .wp-env.override.json
+          npx wp-env start
+          test "$(npx wp-env run cli wp core version | tail -n 1)" = "$SWI_ADMIN_WP"
+          npx wp-env run cli wp user update admin --user_pass=password
+          npx wp-env run cli --env-cwd=wp-content/plugins/social-webmention-importer wp eval-file tests/e2e/seed.php admin-tokens
+      - name: Measure importer admin paint
+        run: npx playwright test --config playwright.config.mjs --project=chromium admin-color-tokens.spec.mjs
+
+  admin-retry-preview:
+    name: Retry a failed importer preview on WordPress ${{ matrix.wp }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        wp: ['7.2-RC3']
+    env:
+      SWI_ADMIN_WP: ${{ matrix.wp }}
+    defaults:
+      run:
+        working-directory: tests/e2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Install pinned test tools
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts @wordpress/env@12.1.0 @playwright/test@1.65.1
+          npx playwright install --with-deps chromium
+      - name: Start pinned WordPress and seed an importer review
+        run: |
+          jq -n --arg core "https://wordpress.org/wordpress-$SWI_ADMIN_WP.zip" '{core:$core,phpVersion:"8.2"}' > .wp-env.override.json
+          npx wp-env start
+          test "$(npx wp-env run cli wp core version | tail -n 1)" = "$SWI_ADMIN_WP"
+          npx wp-env run cli wp user update admin --user_pass=password
+          npx wp-env run cli --env-cwd=wp-content/plugins/social-webmention-importer wp eval-file tests/e2e/seed.php admin-retry
+      - name: Exercise the retry form with the keyboard
+        run: npx playwright test --config playwright.config.mjs --project=chromium admin-retry-preview.spec.mjs
+      - name: Verify WordPress saved no new comments
+        run: |
+          post_id=$(npx wp-env run cli wp post list --name=swi-e2e --field=ID | tail -n 1)
+          test "$(npx wp-env run cli wp comment list --post_id="$post_id" --format=count | tail -n 1)" = 3

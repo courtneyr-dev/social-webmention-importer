@@ -189,6 +189,36 @@ class Preview_Service {
 	}
 
 	/**
+	 * Preview a failed row again without re-fetching the other batch URLs.
+	 *
+	 * @param string  $url     Replacement input.
+	 * @param int     $post_id Target post ID.
+	 * @param array[] $records Stored batch records.
+	 * @param int     $index   Index of the row being replaced.
+	 * @return Preview_Record
+	 */
+	public function preview_replacement( $url, $post_id, array $records, $index ) {
+		$replacement = $this->preview_url( $url, $post_id );
+		if ( $replacement->error ) {
+			return $replacement;
+		}
+
+		$key = Duplicate_Detector::normalized_key( $replacement );
+		foreach ( $records as $other_index => $stored ) {
+			if ( $index === $other_index || ! empty( $stored['error'] ) ) {
+				continue;
+			}
+			$other = Preview_Record::from_array( $stored );
+			if ( Duplicate_Detector::normalized_key( $other ) === $key ) {
+				$replacement->duplicate_status = 'duplicate';
+				$replacement->warnings[]       = __( 'Duplicate of another row in this batch.', 'social-webmention-importer' );
+				break;
+			}
+		}
+		return $replacement;
+	}
+
+	/**
 	 * Preview a whole batch.
 	 *
 	 * @param string[] $urls    URLs (already capped).

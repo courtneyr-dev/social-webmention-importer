@@ -167,7 +167,8 @@ class Import_Page {
 			return;
 		}
 
-		wp_enqueue_style( 'swi-admin', SWI_PLUGIN_URL . 'assets/css/admin.css', array(), SWI_VERSION );
+		$style_dependencies = wp_style_is( 'wp-theme', 'registered' ) ? array( 'wp-theme' ) : array();
+		wp_enqueue_style( 'swi-admin', SWI_PLUGIN_URL . 'assets/css/admin.css', $style_dependencies, SWI_VERSION );
 		wp_enqueue_script( 'swi-admin', SWI_PLUGIN_URL . 'assets/js/admin.js', array( 'media-views' ), SWI_VERSION, true );
 		wp_localize_script(
 			'swi-admin',
@@ -353,7 +354,16 @@ class Import_Page {
 		$post_id = (int) $batch['post_id'];
 		$records = array_map( array( Preview_Record::class, 'from_array' ), $batch['records'] );
 		$form    = $batch['form'] ?? array();
-		$states  = array(
+		$focus   = $batch['retry_focus'] ?? null;
+		if ( null === $focus && ! isset( $batch['form'] ) ) {
+			foreach ( $records as $index => $record ) {
+				if ( $record->error ) {
+					$focus = $index;
+					break;
+				}
+			}
+		}
+		$states = array(
 			'new'         => __( 'New', 'social-webmention-importer' ),
 			'pending'     => __( 'Pending', 'social-webmention-importer' ),
 			'approved'    => __( 'Approved', 'social-webmention-importer' ),
@@ -387,6 +397,7 @@ class Import_Page {
 			<?php wp_nonce_field( 'swi_import' ); ?>
 			<input type="hidden" name="action" value="swi_import" />
 			<input type="hidden" name="swi_batch" value="<?php echo esc_attr( $token ); ?>" />
+			<button type="submit" name="swi_update_preview" value="1" hidden formnovalidate><?php esc_html_e( 'Update preview', 'social-webmention-importer' ); ?></button>
 
 			<?php if ( count( $records ) > 1 ) : ?>
 				<?php
@@ -423,7 +434,7 @@ class Import_Page {
 				<?php foreach ( $records as $index => $record ) : ?>
 					<?php
 					$state = self::review_state( $record );
-					self::render_review_card( $index, $record, $state, $states[ $state ], $form['rows'][ $index ] ?? null );
+					self::render_review_card( $index, $record, $state, $states[ $state ], $form['rows'][ $index ] ?? null, $index === $focus );
 					?>
 				<?php endforeach; ?>
 			</div>
@@ -516,8 +527,9 @@ class Import_Page {
 	 * @param string         $state  Queue state key.
 	 * @param string         $label  Queue state label.
 	 * @param array|null     $saved  Saved row checkboxes after Update preview, or null for the defaults.
+	 * @param bool           $focus  Focus this row's error or the recovered preview.
 	 */
-	protected static function render_review_card( $index, Preview_Record $record, $state, $label, $saved = null ) {
+	protected static function render_review_card( $index, Preview_Record $record, $state, $label, $saved = null, $focus = false ) {
 		$field = fn( $name ) => "rows[{$index}][{$name}]";
 		$id    = fn( $name ) => "swi-{$index}-{$name}";
 
@@ -527,7 +539,8 @@ class Import_Page {
 			data-swi-state="<?php echo esc_attr( $state ); ?>"
 			data-swi-state-label="<?php echo esc_attr( $label ); ?>"
 			data-swi-source="<?php echo esc_attr( $record->source_url ); ?>"
-			data-swi-host="<?php echo esc_attr( wp_parse_url( $record->source_url, PHP_URL_HOST ) ?? '' ); ?>">
+			data-swi-host="<?php echo esc_attr( wp_parse_url( $record->source_url, PHP_URL_HOST ) ?? '' ); ?>"
+			<?php echo $focus && ! $record->error ? 'tabindex="-1" data-swi-preview-focus' : ''; ?>>
 			<legend>
 				<?php echo esc_html( sprintf( '#%d — %s', $index + 1, $record->source_url ) ); ?>
 			</legend>
@@ -553,7 +566,14 @@ class Import_Page {
 			</details>
 
 			<?php if ( $record->error ) : ?>
-				<p class="swi-error" role="alert"><?php echo esc_html( $record->error ); ?></p>
+				<p class="swi-error" id="<?php echo esc_attr( $id( 'error' ) ); ?>" role="alert" tabindex="-1"
+					<?php echo $focus ? 'data-swi-preview-focus' : ''; ?>><?php echo esc_html( $record->error ); ?></p>
+				<p>
+					<label for="<?php echo esc_attr( $id( 'source_url' ) ); ?>"><?php esc_html_e( 'Source URL', 'social-webmention-importer' ); ?></label>
+					<input type="text" inputmode="url" id="<?php echo esc_attr( $id( 'source_url' ) ); ?>" name="<?php echo esc_attr( $field( 'source_url' ) ); ?>"
+						value="<?php echo esc_attr( str_replace( '&', '&amp;', $saved['source_url'] ?? $record->source_url ) ); ?>" aria-describedby="<?php echo esc_attr( $id( 'error' ) ); ?>" />
+					<button type="submit" class="button" name="swi_retry_preview" value="<?php echo esc_attr( $index ); ?>" formnovalidate><?php esc_html_e( 'Preview again', 'social-webmention-importer' ); ?></button>
+				</p>
 				<p><a href="<?php echo esc_url( $record->source_url ); ?>" rel="noopener"><?php esc_html_e( 'Open the source', 'social-webmention-importer' ); ?></a></p>
 			<?php else : ?>
 
