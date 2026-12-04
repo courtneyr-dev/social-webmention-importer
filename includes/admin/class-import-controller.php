@@ -150,9 +150,23 @@ class Import_Controller {
 		$rows    = isset( $_POST['rows'] ) && is_array( $_POST['rows'] ) ? wp_unslash( $_POST['rows'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each field sanitized in apply_reviewer_edits().
 		$results = array();
 
-		if ( ! empty( $_POST['swi_update_preview'] ) ) {
+		$retry = isset( $_POST['swi_retry_preview'] );
+		if ( $retry || ! empty( $_POST['swi_update_preview'] ) ) {
 			$batch['records'] = self::apply_edits_to_batch( $batch['records'], $rows );
 			$batch['form']    = self::review_form_state( array_keys( $batch['records'] ), $rows, wp_unslash( $_POST ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each value sanitized in review_form_state().
+			unset( $batch['retry_focus'] );
+			if ( $retry ) {
+				$index = filter_var( wp_unslash( $_POST['swi_retry_preview'] ), FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
+				$url   = false === $index ? null : ( $rows[ $index ]['source_url'] ?? null );
+				if ( ! is_string( $url ) || empty( $batch['records'][ $index ]['error'] ) ) {
+					wp_die( esc_html__( 'Choose a failed preview row to try again.', 'social-webmention-importer' ), 400 );
+				}
+
+				$service                         = new Preview_Service();
+				$batch['records'][ $index ]      = $service->preview_replacement( $url, $post_id, $batch['records'], $index )->to_array();
+				$batch['form']['rows'][ $index ] = array_fill_keys( array( 'import', 'confirm_curated', 'remember_identity' ), false );
+				$batch['retry_focus']            = $index;
+			}
 			set_transient( self::batch_key( $token ), $batch, self::BATCH_TTL );
 			wp_safe_redirect(
 				add_query_arg(
@@ -164,7 +178,7 @@ class Import_Controller {
 				)
 			);
 			exit;
-		}
+		}//end if
 
 		// Explicit reviewer choice to publish on import (never a default).
 		$approve_now       = ! empty( $_POST['swi_approve_now'] );
