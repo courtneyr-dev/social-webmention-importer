@@ -26,9 +26,10 @@ test( 'retry a single source from the keyboard and preserve the rest of the revi
 	await author.fill( 'Edited existing author' );
 	const selected = existing.getByRole( 'checkbox', { name: 'Import this response' } );
 	const otherSource = rows.nth( 2 ).getByRole( 'textbox', { name: 'Source URL' } );
+	const otherDraft = 'https://example.org/?a=1&amp;b=2&quote="x"&encoded=%26';
 	await expect( selected ).toBeChecked();
 
-	await otherSource.fill( 'edited second source' );
+	await otherSource.fill( otherDraft );
 	const [ updateRequest ] = await Promise.all( [
 		page.waitForRequest( ( request ) => request.method() === 'POST' && request.url().endsWith( '/admin-post.php' ) ),
 		otherSource.press( 'Enter' ),
@@ -36,8 +37,8 @@ test( 'retry a single source from the keyboard and preserve the rest of the revi
 	const updateFields = new URLSearchParams( updateRequest.postData() );
 	await expect.soft( updateFields.has( 'swi_update_preview' ), 'Enter uses Update preview' ).toBeTruthy();
 	await expect.soft( updateFields.has( 'swi_retry_preview' ), 'Enter does not retry a different row' ).toBeFalsy();
-	await expect.soft( otherSource, 'Update preview restores the second URL draft' ).toHaveValue( 'edited second source' );
-	await otherSource.fill( 'edited second source' );
+	await expect.soft( otherSource, 'Update preview restores the second URL draft' ).toHaveValue( otherDraft );
+	await otherSource.fill( otherDraft );
 
 	await source.fill( 'still invalid' );
 	await source.press( 'Tab' );
@@ -46,8 +47,8 @@ test( 'retry a single source from the keyboard and preserve the rest of the revi
 	await expect( error ).toBeFocused();
 	await expect( source ).toHaveValue( 'still invalid' );
 	await expect( author ).toHaveValue( 'Edited existing author' );
-	await expect.soft( otherSource, 'A failed retry preserves other URL drafts' ).toHaveValue( 'edited second source' );
-	await otherSource.fill( 'edited second source' );
+	await expect.soft( otherSource, 'A failed retry preserves other URL drafts' ).toHaveValue( otherDraft );
+	await otherSource.fill( otherDraft );
 
 	await page.locator( '#swi-queue-state' ).selectOption( 'unavailable' );
 	await source.fill( 'https://93.184.216.34/swi-recovered' );
@@ -60,6 +61,6 @@ test( 'retry a single source from the keyboard and preserve the rest of the revi
 	await expect( retry.getByRole( 'checkbox', { name: 'Import this response' } ) ).not.toBeChecked();
 	await expect( author ).toHaveValue( 'Edited existing author' );
 	await expect.soft( selected, 'A retry preserves checked rows hidden by the filter' ).toBeChecked();
-	await expect.soft( otherSource, 'A successful retry preserves other URL drafts' ).toHaveValue( 'edited second source' );
+	await expect.soft( otherSource, 'A successful retry preserves other URL drafts' ).toHaveValue( otherDraft );
 	await expect( page.locator( '#swi-queue-state' ) ).toHaveValue( '' );
 } );
