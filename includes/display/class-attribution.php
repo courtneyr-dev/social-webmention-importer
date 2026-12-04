@@ -178,11 +178,15 @@ class Attribution {
 			return;
 		}
 
+		$asset = 'assets/css/front.css';
+		$file  = SWI_PLUGIN_DIR . $asset;
+		$hash  = is_readable( $file ) ? md5_file( $file ) : false;
+
 		wp_enqueue_style(
 			'swi-front',
-			SWI_PLUGIN_URL . 'assets/css/front.css',
+			SWI_PLUGIN_URL . $asset,
 			array(),
-			SWI_VERSION
+			$hash ? SWI_VERSION . '.' . substr( $hash, 0, 8 ) : SWI_VERSION
 		);
 	}
 }
