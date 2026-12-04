@@ -106,4 +106,31 @@ if ( in_array( 'admin-tokens', $args ?? array(), true ) ) {
 	}
 }
 
+if ( in_array( 'admin-retry', $args ?? array(), true ) ) {
+	$swi_e2e_admin                 = get_user_by( 'login', 'admin' );
+	$swi_e2e_record                = new \CourtneyRDev\SocialWebmentionImporter\Import\Preview_Record();
+	$swi_e2e_record->post_id       = $swi_e2e_post;
+	$swi_e2e_record->source_url    = 'https://93.184.216.34/swi-existing';
+	$swi_e2e_record->canonical_url = $swi_e2e_record->source_url;
+	$swi_e2e_record->provider      = 'generic';
+	$swi_e2e_record->verification  = 'verified';
+	$swi_e2e_record->author_name   = 'Existing author';
+	$swi_e2e_record->content       = 'Existing response';
+	$swi_e2e_error                 = clone $swi_e2e_record;
+	$swi_e2e_error->source_url     = 'bad source URL';
+	$swi_e2e_error->canonical_url  = '';
+	$swi_e2e_error->error          = 'Review fixture error';
+
+	$swi_e2e_other_error             = clone $swi_e2e_error;
+	$swi_e2e_other_error->source_url = 'another bad source URL';
+	set_transient(
+		'swi_batch_' . $swi_e2e_admin->ID . '_retry-probe',
+		array(
+			'post_id' => $swi_e2e_post,
+			'records' => array( $swi_e2e_record->to_array(), $swi_e2e_error->to_array(), $swi_e2e_other_error->to_array() ),
+		),
+		HOUR_IN_SECONDS
+	);
+}
+
 echo wp_json_encode( $swi_e2e_ids ) . "\n";

@@ -72,6 +72,7 @@
 		} );
 	}
 
+	var previewFocus = document.querySelector( '[data-swi-preview-focus]' );
 	var queue = document.querySelector( '[data-swi-queue]' );
 	var queueControls = document.querySelector( '[data-swi-queue-controls]' );
 	if ( queue && queueControls ) {
@@ -112,15 +113,36 @@
 		} );
 		// Update preview keeps every draft; import leaves hidden rows out, so they can't block validation.
 		var form = queue.closest( 'form' );
-		form.querySelector( '[name="swi_update_preview"]' ).addEventListener( 'click', function () {
-			cards.forEach( ( card ) => ( card.disabled = false ) );
+		form.querySelectorAll( '[name="swi_update_preview"], [name="swi_retry_preview"]' ).forEach( function ( button ) {
+			button.addEventListener( 'click', function () {
+				cards.forEach( function ( card ) {
+					card.disabled = false;
+					var include = card.querySelector( '[data-swi-include]' );
+					if ( include ) {
+						include.disabled = false;
+					}
+				} );
+			} );
 		} );
 		form.querySelector( '[name="submit"]' ).addEventListener( 'click', function () {
 			cards.forEach( ( card ) => ( card.disabled = card.hidden ) );
 		} );
+		if ( previewFocus ) {
+			var previewCard = previewFocus.closest( '.swi-card' );
+			if ( stateFilter.value && stateFilter.value !== previewCard.dataset.swiState ) {
+				stateFilter.value = '';
+			}
+			if ( sourceFilter.value && sourceFilter.value !== previewCard.dataset.swiHost ) {
+				sourceFilter.value = '';
+			}
+		}
 		filterQueue();
 		sort.dispatchEvent( new Event( 'change' ) );
 		queueControls.classList.remove( 'hidden' );
+	}
+
+	if ( previewFocus ) {
+		previewFocus.focus();
 	}
 
 	// --- Media Library avatar picker --------------------------------------
