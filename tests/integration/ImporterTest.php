@@ -93,6 +93,23 @@ class ImporterTest extends WP_UnitTestCase {
 		return $record;
 	}
 
+	public function test_front_stylesheet_version_includes_its_content_hash() {
+		$this->go_to( get_permalink( self::$post_id ) );
+		Attribution::enqueue_front_styles();
+
+		try {
+			$this->assertTrue( wp_style_is( 'swi-front' ) );
+			$style = wp_styles()->query( 'swi-front' );
+			$file  = SWI_PLUGIN_DIR . 'assets/css/front.css';
+
+			$this->assertSame( SWI_PLUGIN_URL . 'assets/css/front.css', $style->src );
+			$this->assertSame( SWI_VERSION . '.' . substr( md5( file_get_contents( $file ) ), 0, 8 ), $style->ver );
+		} finally {
+			wp_dequeue_style( 'swi-front' );
+			wp_deregister_style( 'swi-front' );
+		}
+	}
+
 	public function test_curated_import_is_pending_labeled_and_fully_attributed() {
 		$result = Comment_Importer::import( $this->curated_record() );
 
