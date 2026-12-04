@@ -107,7 +107,7 @@ add_filter(
 add_filter(
 	'wp_theme_json_data_user',
 	function ( $user_json ) {
-		$slug = isset( $_GET['swi_e2e_variation'] ) ? wp_unslash( $_GET['swi_e2e_variation'] ) : '';
+		$slug = isset( $_GET['swi_e2e_variation'] ) ? wp_unslash( $_GET['swi_e2e_variation'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The next check validates the full relative path.
 		if ( ! is_string( $slug ) || ! preg_match( '/\A(?:colors\/)?[a-z0-9_-]+\z/', $slug ) ) {
 			return $user_json;
 		}

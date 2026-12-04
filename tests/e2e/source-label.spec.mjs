@@ -47,6 +47,12 @@ async function open( page, params = {} ) {
 	expect( theme, 'active theme' ).toBe( THEME );
 	const asked = Object.entries( params ).map( ( [ k, v ] ) => `${ k.replace( 'swi_e2e_', '' ) }=${ v }` );
 	expect( [ ...applied ].sort(), 'every requested theme control applied' ).toEqual( asked.sort() );
+	if ( THEME === 'ipsum' ) {
+		await page.waitForFunction( () => {
+			const bar = getComputedStyle( document.body, '::before' );
+			return bar.animationName === 'ipsum-arrival' && bar.opacity === '0';
+		} );
+	}
 }
 
 const comment = ( page, key ) => page.locator( `li#comment-${ fixture[ key ] }` );
@@ -139,7 +145,7 @@ function measure( link ) {
 		}
 		for ( const pe of [ '::before', '::after' ] ) {
 			const ps = getComputedStyle( node, pe );
-			if ( ps.content === 'none' || ps.content === 'normal' ) {
+			if ( ps.content === 'none' || ps.content === 'normal' || ps.opacity === '0' ) {
 				continue;
 			}
 			if ( rgba( ps.backgroundColor )[ 3 ] > 0 || ps.backgroundImage !== 'none' || ps.opacity !== '1' || ps.filter !== 'none' || ( ps.backdropFilter || 'none' ) !== 'none' ) {
@@ -375,6 +381,7 @@ for ( const probe of [
 	{ name: 'ancestor at opacity 0', wrapper: 'opacity:0', expect: { problem: /visible/ } },
 	{ name: 'white ::after at opacity 0.8 over the text', wrapper: 'position:relative', sheet: '.swi-probe-wrap::after{content:"";position:absolute;inset:0;background:#fff;opacity:.8}', expect: { problem: /::after/ } },
 	{ name: 'translucent white ::before over the text', wrapper: 'position:relative', sheet: '.swi-probe-wrap::before{content:"";position:absolute;inset:0;z-index:1;background:rgb(255 255 255/.85)}', expect: { problem: /::before/ } },
+	{ name: 'transparent ::before over the text', wrapper: 'position:relative', sheet: '.swi-probe-wrap::before{content:"";position:absolute;inset:0;background:#fff;opacity:0}', expect: { text: 21 } },
 	{ name: 'positioned sibling over the text', sibling: 'position:absolute;inset:0;background:rgb(255 255 255/.85)', expect: { problem: /covered/ } },
 	// Known limit, not fixed: a cover with pointer-events:none passes the
 	// single-point hit test, so the evaluator reads 21:1 where about 1.41:1
