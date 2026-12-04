@@ -3,15 +3,16 @@
  */
 
 .swi-card {
-	border: 1px solid #c3c4c7;
+	border: 1px solid var(--wpds-color-stroke-surface-neutral, #c3c4c7);
 	border-radius: 4px;
-	background: #fff;
+	background: var(--wpds-color-background-surface-neutral, #fff);
+	color: var(--wpds-color-foreground-content-neutral, #3c434a);
 	margin: 1em 0;
 	padding: 1em 1.25em;
 }
 
 .swi-card--error {
-	border-left: 4px solid #d63638;
+	border-left: 4px solid var(--wpds-color-stroke-surface-error-strong, #d63638);
 }
 
 .swi-card legend {
@@ -49,14 +50,16 @@
 	display: inline-block;
 	padding: 0.1em 0.6em;
 	border-radius: 999px;
-	background: #f0f0f1;
+	background: var(--wpds-color-background-surface-neutral-weak, #f0f0f1);
+	color: var(--wpds-color-foreground-content-neutral, #3c434a);
 	font-size: 0.85em;
 }
 
 .swi-badge--verified,
 .swi-badge--imported,
 .swi-badge--updated {
-	background: #d5e8d4;
+	background: var(--wpds-color-background-surface-success-weak, #d5e8d4);
+	color: var(--wpds-color-foreground-content-success, #3c434a);
 }
 
 .swi-badge--unverified,
@@ -64,7 +67,8 @@
 .swi-badge--update,
 .swi-badge--skipped-by-reviewer,
 .swi-badge--skipped-duplicate {
-	background: #fff3cd;
+	background: var(--wpds-color-background-surface-warning-weak, #fff3cd);
+	color: var(--wpds-color-foreground-content-warning, #3c434a);
 }
 
 .swi-badge--duplicate,
@@ -72,23 +76,25 @@
 .swi-badge--failed-fetch,
 .swi-badge--failed-validation,
 .swi-badge--failed-insertion {
-	background: #f8d7da;
+	background: var(--wpds-color-background-surface-error-weak, #f8d7da);
+	color: var(--wpds-color-foreground-content-error, #3c434a);
 }
 
 .swi-warnings {
-	border-left: 4px solid #dba617;
-	background: #fcf9e8;
+	border-left: 4px solid var(--wpds-color-stroke-surface-warning-strong, #dba617);
+	background: var(--wpds-color-background-surface-warning-weak, #fcf9e8);
+	color: var(--wpds-color-foreground-content-warning, #3c434a);
 	padding: 0.5em 1em;
 	margin: 0.5em 0 1em;
 }
 
 .swi-error {
-	color: #d63638;
+	color: var(--wpds-color-foreground-content-error, #b32d2e);
 	font-weight: 600;
 }
 
 .swi-required {
-	color: #d63638;
+	color: var(--wpds-color-foreground-content-error, #b32d2e);
 }
 
 .swi-avatar-preview {

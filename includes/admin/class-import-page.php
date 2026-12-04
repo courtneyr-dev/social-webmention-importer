@@ -167,7 +167,8 @@ class Import_Page {
 			return;
 		}
 
-		wp_enqueue_style( 'swi-admin', SWI_PLUGIN_URL . 'assets/css/admin.css', array(), SWI_VERSION );
+		$style_dependencies = wp_style_is( 'wp-theme', 'registered' ) ? array( 'wp-theme' ) : array();
+		wp_enqueue_style( 'swi-admin', SWI_PLUGIN_URL . 'assets/css/admin.css', $style_dependencies, SWI_VERSION );
 		wp_enqueue_script( 'swi-admin', SWI_PLUGIN_URL . 'assets/js/admin.js', array( 'media-views' ), SWI_VERSION, true );
 		wp_localize_script(
 			'swi-admin',
