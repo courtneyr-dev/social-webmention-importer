@@ -103,7 +103,7 @@ class ImporterTest extends WP_UnitTestCase {
 			$file  = SWI_PLUGIN_DIR . 'assets/css/front.css';
 
 			$this->assertSame( SWI_PLUGIN_URL . 'assets/css/front.css', $style->src );
-			$this->assertSame( SWI_VERSION . '.' . substr( md5( file_get_contents( $file ) ), 0, 8 ), $style->ver );
+			$this->assertSame( SWI_VERSION . '.' . substr( hash_file( 'md5', $file ), 0, 8 ), $style->ver );
 		} finally {
 			wp_dequeue_style( 'swi-front' );
 			wp_deregister_style( 'swi-front' );
