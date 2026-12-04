@@ -10,7 +10,7 @@ test( 'retry a single source from the keyboard and preserve the rest of the revi
 	await page.goto( '/wp-admin/tools.php?page=social-webmention-importer&swi_batch=retry-probe' );
 
 	const rows = page.locator( '.swi-card' );
-	await expect( rows ).toHaveCount( 2 );
+	await expect( rows ).toHaveCount( 3 );
 	const existing = rows.nth( 0 );
 	const retry = rows.nth( 1 );
 	const error = retry.getByRole( 'alert' );
@@ -24,7 +24,20 @@ test( 'retry a single source from the keyboard and preserve the rest of the revi
 	await expect( source ).toHaveValue( 'bad source URL' );
 	await expect( source ).toHaveAccessibleDescription( 'Review fixture error' );
 	await author.fill( 'Edited existing author' );
-	await existing.getByRole( 'checkbox', { name: 'Import this response' } ).uncheck();
+	const selected = existing.getByRole( 'checkbox', { name: 'Import this response' } );
+	const otherSource = rows.nth( 2 ).getByRole( 'textbox', { name: 'Source URL' } );
+	await expect( selected ).toBeChecked();
+
+	await otherSource.fill( 'edited second source' );
+	const [ updateRequest ] = await Promise.all( [
+		page.waitForRequest( ( request ) => request.method() === 'POST' && request.url().endsWith( '/admin-post.php' ) ),
+		otherSource.press( 'Enter' ),
+	] );
+	const updateFields = new URLSearchParams( updateRequest.postData() );
+	await expect.soft( updateFields.has( 'swi_update_preview' ), 'Enter uses Update preview' ).toBeTruthy();
+	await expect.soft( updateFields.has( 'swi_retry_preview' ), 'Enter does not retry a different row' ).toBeFalsy();
+	await expect.soft( otherSource, 'Update preview restores the second URL draft' ).toHaveValue( 'edited second source' );
+	await otherSource.fill( 'edited second source' );
 
 	await source.fill( 'still invalid' );
 	await source.press( 'Tab' );
@@ -33,6 +46,8 @@ test( 'retry a single source from the keyboard and preserve the rest of the revi
 	await expect( error ).toBeFocused();
 	await expect( source ).toHaveValue( 'still invalid' );
 	await expect( author ).toHaveValue( 'Edited existing author' );
+	await expect.soft( otherSource, 'A failed retry preserves other URL drafts' ).toHaveValue( 'edited second source' );
+	await otherSource.fill( 'edited second source' );
 
 	await page.locator( '#swi-queue-state' ).selectOption( 'unavailable' );
 	await source.fill( 'https://93.184.216.34/swi-recovered' );
@@ -44,6 +59,7 @@ test( 'retry a single source from the keyboard and preserve the rest of the revi
 	await expect( retry.getByText( 'Links to this post — verified Webmention' ) ).toBeVisible();
 	await expect( retry.getByRole( 'checkbox', { name: 'Import this response' } ) ).not.toBeChecked();
 	await expect( author ).toHaveValue( 'Edited existing author' );
-	await expect( existing.getByRole( 'checkbox', { name: 'Import this response' } ) ).not.toBeChecked();
+	await expect.soft( selected, 'A retry preserves checked rows hidden by the filter' ).toBeChecked();
+	await expect.soft( otherSource, 'A successful retry preserves other URL drafts' ).toHaveValue( 'edited second source' );
 	await expect( page.locator( '#swi-queue-state' ) ).toHaveValue( '' );
 } );

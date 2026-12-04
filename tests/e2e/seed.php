@@ -120,11 +120,13 @@ if ( in_array( 'admin-retry', $args ?? array(), true ) ) {
 	$swi_e2e_error->source_url     = 'bad source URL';
 	$swi_e2e_error->canonical_url  = '';
 	$swi_e2e_error->error          = 'Review fixture error';
+	$swi_e2e_other_error             = clone $swi_e2e_error;
+	$swi_e2e_other_error->source_url = 'another bad source URL';
 	set_transient(
 		'swi_batch_' . $swi_e2e_admin->ID . '_retry-probe',
 		array(
 			'post_id' => $swi_e2e_post,
-			'records' => array( $swi_e2e_record->to_array(), $swi_e2e_error->to_array() ),
+			'records' => array( $swi_e2e_record->to_array(), $swi_e2e_error->to_array(), $swi_e2e_other_error->to_array() ),
 		),
 		HOUR_IN_SECONDS
 	);
