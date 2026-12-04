@@ -107,8 +107,8 @@ add_filter(
 add_filter(
 	'wp_theme_json_data_user',
 	function ( $user_json ) {
-		$slug = isset( $_GET['swi_e2e_variation'] ) ? sanitize_key( wp_unslash( $_GET['swi_e2e_variation'] ) ) : '';
-		if ( '' === $slug ) {
+		$slug = isset( $_GET['swi_e2e_variation'] ) ? wp_unslash( $_GET['swi_e2e_variation'] ) : '';
+		if ( ! is_string( $slug ) || ! preg_match( '/\A(?:colors\/)?[a-z0-9_-]+\z/', $slug ) ) {
 			return $user_json;
 		}
 		$file = get_stylesheet_directory() . '/styles/' . $slug . '.json';
