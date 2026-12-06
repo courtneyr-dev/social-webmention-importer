@@ -129,6 +129,9 @@ class Comment_Importer {
 		if ( ! $record->post_id || ! get_post( $record->post_id ) ) {
 			return new WP_Error( self::FAILED_VALIDATION, __( 'Target post is missing.', 'social-webmention-importer' ) );
 		}
+		if ( ! Plugin::is_import_target( $record->post_id ) ) {
+			return new WP_Error( self::FAILED_VALIDATION, __( 'This post type does not accept imported responses.', 'social-webmention-importer' ) );
+		}
 		if ( '' === trim( $record->author_name ) ) {
 			return new WP_Error( self::FAILED_VALIDATION, __( 'Author name is required — the network name is never used as a substitute.', 'social-webmention-importer' ) );
 		}
