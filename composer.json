@@ -25,6 +25,7 @@
     "test": "phpunit",
     "test:unit": "phpunit --testsuite=unit",
     "test:integration": "phpunit --testsuite=integration",
+    "test:daymark": "phpunit -c phpunit-daymark.xml.dist",
     "check": [
       "@lint",
       "@test"
