@@ -331,6 +331,16 @@ class DaymarkReplyReconciliationTest extends WP_UnitTestCase {
 		$this->assertSame( $external_id, get_comment_meta( $daymark, '_daymark_comment_external_id', true ) );
 	}
 
+	public function test_daymark_copy_on_another_post_is_not_held() {
+		$imported = Comment_Importer::import( $this->x_record( self::$post_a ), array(), true );
+		$this->assertSame( Comment_Importer::IMPORTED, $imported['status'] );
+
+		$daymark = $this->daymark_import( self::$post_b, 'x', self::X_ID, self::X_CANONICAL );
+
+		$this->assertSame( 'approved', wp_get_comment_status( $daymark ), 'Each target post keeps its own reply.' );
+		$this->assertSame( 'approved', wp_get_comment_status( $imported['comment_id'] ) );
+	}
+
 	/**
 	 * @dataProvider moderated_states
 	 *
