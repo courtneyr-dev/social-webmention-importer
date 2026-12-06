@@ -331,14 +331,27 @@ class Preview_Service {
 		}
 
 		$existing = Duplicate_Detector::find_existing( $record );
-		if ( $existing ) {
-			$record->existing_comment_id = $existing;
-			$record->duplicate_status    = 'update';
-			$record->warnings[]          = sprintf(
+		if ( ! $existing ) {
+			return;
+		}
+
+		$record->existing_comment_id = $existing;
+
+		if ( ! Duplicate_Detector::is_swi_owned( $existing ) ) {
+			$record->duplicate_status = 'conflict';
+			$record->warnings[]       = sprintf(
 				/* translators: %d: comment ID. */
-				__( 'A response for this source already exists (comment %d); importing will update it.', 'social-webmention-importer' ),
+				__( 'Another importer already stored this response on this post (comment %d). Importing skips it; that reply and its moderation stay as they are.', 'social-webmention-importer' ),
 				$existing
 			);
+			return;
 		}
+
+		$record->duplicate_status = 'update';
+		$record->warnings[]       = sprintf(
+			/* translators: %d: comment ID. */
+			__( 'A response for this source already exists (comment %d); importing will update it.', 'social-webmention-importer' ),
+			$existing
+		);
 	}
 }

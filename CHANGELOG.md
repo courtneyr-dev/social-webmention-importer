@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- An import updates only a comment this plugin wrote on the same post. A
+  reply the Webmention plugin, Daymark or another importer already stored
+  is skipped with the new `skipped_conflict` status, and its content,
+  provenance and moderation state stay as they were. The review screen
+  marks it "Stored by another importer" and leaves it unchecked.
+- Approving on re-import promotes a pending reply only. A reply a
+  moderator marked spam or trashed keeps that status when its text is
+  refreshed.
+- With Daymark active, a reply Daymark polls for that this plugin already
+  imported onto the same post is stored held for moderation, through
+  `daymark_comment_import_approved`, instead of showing twice.
 - The "Originally posted on …" label takes its size from the theme's
   `small` font-size preset: `var(--wp--preset--font-size--small, 0.875rem)`.
   A theme without its own `small` gets core's, 13px: WordPress prints
