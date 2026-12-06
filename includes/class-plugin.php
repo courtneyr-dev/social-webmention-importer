@@ -16,6 +16,7 @@ use CourtneyRDev\SocialWebmentionImporter\Admin\Import_Controller;
 use CourtneyRDev\SocialWebmentionImporter\Admin\Import_Page;
 use CourtneyRDev\SocialWebmentionImporter\Display\Attribution;
 use CourtneyRDev\SocialWebmentionImporter\Import\Comment_Importer;
+use CourtneyRDev\SocialWebmentionImporter\Import\Duplicate_Detector;
 
 /**
  * Boots the plugin once all plugins are loaded.
@@ -60,6 +61,8 @@ class Plugin {
 		Abilities::init();
 		Comment_Importer::register_meta();
 		Attribution::init();
+
+		add_filter( 'daymark_comment_import_approved', array( Duplicate_Detector::class, 'hold_daymark_copy' ), 10, 4 );
 
 		if ( function_exists( 'wp_register_entity_actions' ) ) {
 			Import_Controller::init_entity_actions();

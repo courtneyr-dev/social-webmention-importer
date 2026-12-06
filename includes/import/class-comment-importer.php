@@ -34,6 +34,7 @@ class Comment_Importer {
 	const IMPORTED            = 'imported';
 	const UPDATED             = 'updated';
 	const SKIPPED_DUPLICATE   = 'skipped_duplicate';
+	const SKIPPED_CONFLICT    = 'skipped_conflict';
 	const SKIPPED_BY_REVIEWER = 'skipped_by_reviewer';
 	const FAILED_VERIFICATION = 'failed_verification';
 	const FAILED_FETCH        = 'failed_fetch';
@@ -197,6 +198,15 @@ class Comment_Importer {
 
 		$existing = $record->existing_comment_id ? $record->existing_comment_id : Duplicate_Detector::find_existing( $record );
 
+		$conflict = $existing ? self::conflict( $existing, $record ) : '';
+		if ( '' !== $conflict ) {
+			return array(
+				'status'     => self::SKIPPED_CONFLICT,
+				'comment_id' => (int) $existing,
+				'message'    => $conflict,
+			);
+		}
+
 		$commentdata = self::build_commentdata( $record, $manual_fields );
 
 		$notify_author = static function ( $notify, $comment_id ) use ( $commentdata ) {
@@ -221,8 +231,11 @@ class Comment_Importer {
 
 		try {
 			if ( $existing ) {
-				$result = self::update_existing( $existing, $record, $commentdata, $manual_fields );
-				if ( self::UPDATED === $result['status'] ) {
+				// Approval promotes a pending reply only. A spam, trash or
+				// approved verdict stays as the moderator left it.
+				$was_pending = 'unapproved' === wp_get_comment_status( $existing );
+				$result      = self::update_existing( $existing, $record, $commentdata, $manual_fields );
+				if ( self::UPDATED === $result['status'] && $was_pending ) {
 					self::maybe_approve( $result['comment_id'], $approve );
 				}
 				return $result;
@@ -253,6 +266,32 @@ class Comment_Importer {
 				remove_filter( 'notify_post_author', $notify_author, PHP_INT_MAX );
 			}
 		}//end try
+	}
+
+	/**
+	 * Why an import must leave an existing comment alone, or '' when it
+	 * may update it. Only a comment this plugin wrote, on the record's own
+	 * target post, is updated; a reply another importer stored keeps its
+	 * content, provenance and moderation state.
+	 *
+	 * @param int            $comment_id Existing comment ID.
+	 * @param Preview_Record $record     Reviewed record.
+	 * @return string Conflict message, or ''.
+	 */
+	public static function conflict( $comment_id, Preview_Record $record ) {
+		$comment = get_comment( $comment_id );
+		if ( ! $comment ) {
+			return '';
+		}
+		if ( (int) $comment->comment_post_ID !== (int) $record->post_id ) {
+			/* translators: %d: existing comment ID. */
+			return sprintf( __( 'Comment %d belongs to another post, so it was not changed.', 'social-webmention-importer' ), (int) $comment_id );
+		}
+		if ( ! Duplicate_Detector::is_swi_owned( $comment_id ) ) {
+			/* translators: %d: existing comment ID. */
+			return sprintf( __( 'Another importer already stored this response as comment %d. It was skipped; that reply and its moderation stay as they are.', 'social-webmention-importer' ), (int) $comment_id );
+		}
+		return '';
 	}
 
 	/**

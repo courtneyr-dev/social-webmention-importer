@@ -7,6 +7,7 @@
 
 # Config and tooling
 /phpunit.xml.dist
+/phpunit-daymark.xml.dist
 /.phpcs.xml.dist
 /.phpunit.result.cache
 composer.json

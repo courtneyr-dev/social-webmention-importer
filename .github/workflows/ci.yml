@@ -85,6 +85,66 @@ jobs:
       - name: PHPUnit
         run: composer test
 
+  phpunit-daymark:
+    name: PHPUnit beside Daymark and Webmention
+    runs-on: ubuntu-24.04
+    env:
+      # Daymark 0.23.0, the release the interoperability contract pins.
+      DAYMARK_SHA: 2391a7629bee47dba82aab73b530e0ec03e444a0
+      WEBMENTION_VERSION: 5.12.0
+      WEBMENTION_SHA256: e0581e98605e23c5c5c3d116114e2c8faf7ec6b79e1b64e7164a6b3cb7075797
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out Daymark at the pinned release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: jeffpaul/daymark
+          ref: ${{ env.DAYMARK_SHA }}
+          path: daymark
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          extensions: mysqli
+          coverage: none
+          tools: composer
+      - name: Install Composer dependencies
+        run: composer install --no-progress --prefer-dist --no-interaction
+      - name: Install Subversion
+        run: sudo apt-get update && sudo apt-get install -y subversion
+      - name: Install the WordPress test suite
+        run: bash bin/install-wp-tests.sh wordpress_test root root 127.0.0.1:3306 latest
+      - name: Install the Webmention plugin into the test site
+        # The bootstrap activates webmention/webmention.php from the test
+        # site's plugins folder, so Daymark's plugin check sees it active.
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/webmention.zip" "https://downloads.wordpress.org/plugin/webmention.${WEBMENTION_VERSION}.zip"
+          echo "${WEBMENTION_SHA256}  $RUNNER_TEMP/webmention.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/webmention.zip" -d /tmp/wordpress/wp-content/plugins
+      - name: PHPUnit beside Daymark and Webmention
+        run: DAYMARK_PLUGIN_DIR="$GITHUB_WORKSPACE/daymark" composer test:daymark -- --fail-on-empty-test-suite --log-junit "$RUNNER_TEMP/junit-daymark.xml"
+      - name: Confirm the run executed a test that was not skipped
+        run: |
+          python3 - "$RUNNER_TEMP/junit-daymark.xml" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          suite = ET.parse(sys.argv[1]).getroot().find('testsuite')
+          tests, skipped = int(suite.get('tests')), int(suite.get('skipped'))
+          print(f'{tests} tests, {skipped} skipped')
+          sys.exit(0 if tests > skipped else 1)
+          PY
+
   minimums:
     name: Read declared minimums
     runs-on: ubuntu-24.04

@@ -468,7 +468,7 @@ class Import_Page {
 	 * @return string
 	 */
 	private static function review_state( Preview_Record $record ) {
-		if ( 'duplicate' === $record->duplicate_status ) {
+		if ( in_array( $record->duplicate_status, array( 'duplicate', 'conflict' ), true ) ) {
 			return 'duplicate';
 		}
 		if ( $record->existing_comment_id ) {
@@ -602,6 +602,8 @@ class Import_Page {
 						<span class="swi-badge swi-badge--update"><?php esc_html_e( 'Will update an existing response', 'social-webmention-importer' ); ?></span>
 					<?php elseif ( 'duplicate' === $record->duplicate_status ) : ?>
 						<span class="swi-badge swi-badge--duplicate"><?php esc_html_e( 'Duplicate in this batch', 'social-webmention-importer' ); ?></span>
+					<?php elseif ( 'conflict' === $record->duplicate_status ) : ?>
+						<span class="swi-badge swi-badge--duplicate"><?php esc_html_e( 'Stored by another importer; import skips it', 'social-webmention-importer' ); ?></span>
 					<?php endif; ?>
 					<?php if ( $record->remote_id ) : ?>
 						<span class="swi-badge"><?php echo esc_html( sprintf( /* translators: %s: remote ID. */ __( 'Remote ID: %s', 'social-webmention-importer' ), $record->remote_id ) ); ?></span>
