@@ -268,6 +268,26 @@ class GameActivityImportTest extends WP_Ajax_UnitTestCase {
 		$this->assertNotContains( $this->catalog_id, $ids, 'A gc_game is never a target.' );
 	}
 
+	/**
+	 * The admin form, refresh and the import ability all write through
+	 * Comment_Importer::import() with a caller-supplied post ID, so the
+	 * importer itself must refuse a catalog record.
+	 *
+	 * @dataProvider data_import_modes
+	 *
+	 * @param string $mode Import mode.
+	 */
+	public function test_import_aimed_at_a_catalog_record_writes_no_comment( $mode ) {
+		$record          = $this->reply_record( $mode );
+		$record->post_id = $this->catalog_id;
+
+		$result = Comment_Importer::import( $record );
+
+		$this->assertNotContains( $result['status'], array( Comment_Importer::IMPORTED, Comment_Importer::UPDATED ), $result['message'] );
+		$this->assertSame( 0, $result['comment_id'] );
+		$this->assertSame( array(), $this->comment_ids_on( $this->catalog_id ) );
+	}
+
 	public function test_import_row_action_appears_on_the_play_post_and_not_on_the_catalog_record() {
 		$play_actions    = Import_Controller::post_row_actions( array(), get_post( $this->play_id ) );
 		$catalog_actions = Import_Controller::post_row_actions( array(), get_post( $this->catalog_id ) );
