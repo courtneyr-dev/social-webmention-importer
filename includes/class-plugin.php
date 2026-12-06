@@ -117,6 +117,31 @@ class Plugin {
 	}
 
 	/**
+	 * Post types that may receive imported conversations: every type that
+	 * supports `webmentions`, or posts and pages when none does.
+	 *
+	 * The target search, the post-list row action and import validation all
+	 * read this list, so no path offers or writes to another post type.
+	 *
+	 * @return string[]
+	 */
+	public static function import_post_types() {
+		$types = get_post_types_by_support( 'webmentions' );
+		return $types ? array_values( $types ) : array( 'post', 'page' );
+	}
+
+	/**
+	 * Whether a post may receive imported conversations.
+	 *
+	 * @param int|\WP_Post $post Post ID or object.
+	 * @return bool
+	 */
+	public static function is_import_target( $post ) {
+		$post = get_post( $post );
+		return $post instanceof \WP_Post && in_array( $post->post_type, self::import_post_types(), true );
+	}
+
+	/**
 	 * Maximum number of URLs accepted per batch.
 	 *
 	 * @return int

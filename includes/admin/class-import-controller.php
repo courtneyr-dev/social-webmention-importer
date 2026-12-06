@@ -481,16 +481,9 @@ class Import_Controller {
 
 		$term = isset( $_GET['term'] ) ? sanitize_text_field( wp_unslash( $_GET['term'] ) ) : '';
 
-		$post_types = function_exists( 'get_post_types_by_support' )
-			? get_post_types_by_support( 'webmentions' )
-			: array( 'post', 'page' );
-		if ( ! $post_types ) {
-			$post_types = array( 'post', 'page' );
-		}
-
 		$query = new \WP_Query(
 			array(
-				'post_type'      => $post_types,
+				'post_type'      => Plugin::import_post_types(),
 				'post_status'    => 'publish',
 				's'              => $term,
 				'posts_per_page' => 20,
@@ -612,7 +605,7 @@ class Import_Controller {
 	 */
 	private static function list_review_url( $post_id ) {
 		$post = self::review_target( $post_id );
-		if ( ! $post || 'publish' !== $post->post_status || ! post_type_supports( $post->post_type, 'webmentions' ) ) {
+		if ( ! $post || 'publish' !== $post->post_status || ! Plugin::is_import_target( $post ) ) {
 			return '';
 		}
 		return self::importer_url_for_post( $post->ID );

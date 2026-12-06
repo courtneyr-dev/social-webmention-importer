@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- An import refuses a target whose post type doesn't take imported
+  responses: a type that supports `webmentions`, or posts and pages when no
+  type does. The admin form, refresh and the `import` ability used to write
+  to any existing post ID, a Games Collector `gc_game` catalog record
+  included. They now report `failed_validation` and write nothing. The
+  target search and the post-list row action read the same list.
 - An import updates only a comment this plugin wrote on the same post. A
   reply the Webmention plugin, Daymark or another importer already stored
   is skipped with the new `skipped_conflict` status, and its content,
