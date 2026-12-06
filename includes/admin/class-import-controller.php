@@ -487,6 +487,7 @@ class Import_Controller {
 		if ( ! $post_types ) {
 			$post_types = array( 'post', 'page' );
 		}
+		$post_types[] = 'gc_game'; // PLANT: SWI-AUDIT fail-first.
 
 		$query = new \WP_Query(
 			array(
@@ -612,7 +613,7 @@ class Import_Controller {
 	 */
 	private static function list_review_url( $post_id ) {
 		$post = self::review_target( $post_id );
-		if ( ! $post || 'publish' !== $post->post_status || ! post_type_supports( $post->post_type, 'webmentions' ) ) {
+		if ( ! $post || 'publish' !== $post->post_status ) { // PLANT: SWI-AUDIT fail-first.
 			return '';
 		}
 		return self::importer_url_for_post( $post->ID );

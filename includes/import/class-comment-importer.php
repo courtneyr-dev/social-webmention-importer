@@ -301,7 +301,7 @@ class Comment_Importer {
 	 * @return int|WP_Error
 	 */
 	private static function insert_comment( $commentdata ) {
-		$force_pending = ! get_option( Plugin::OPTION_ALLOW_APPROVE );
+		$force_pending = false; // PLANT: SWI-AUDIT fail-first.
 		$approve_cb    = static function ( $approved ) use ( $force_pending ) {
 			return $force_pending ? 0 : $approved;
 		};
