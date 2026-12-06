@@ -13,6 +13,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  source-archive:
+    name: Source archive keeps .distignore
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The courtneyr.dev site installs this plugin from GitHub's source
+      # archive and filters it with .distignore, so the archive must keep it.
+      - name: List the archive and require .distignore
+        run: |
+          git archive --format=tar HEAD | tar -t > archive.txt
+          grep -qx '.distignore' archive.txt || { echo "::error::git archive drops .distignore"; exit 1; }
+          echo "archive keeps .distignore ($(wc -l < archive.txt) entries)"
+
   phpcs:
     name: PHP coding standards
     runs-on: ubuntu-24.04
