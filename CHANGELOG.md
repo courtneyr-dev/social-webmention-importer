@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.0 — 2026-12-10
+
 - An import refuses a target whose post type doesn't take imported
   responses: a type that supports `webmentions`, or posts and pages when no
   type does. The admin form, refresh and the `import` ability used to write
