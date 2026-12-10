@@ -322,7 +322,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wp: ['6.2', '7.2-RC3']
+        wp: ['6.2', '7.2']
     env:
       SWI_ADMIN_WP: ${{ matrix.wp }}
     defaults:
@@ -356,7 +356,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wp: ['7.2-RC3']
+        wp: ['7.2']
     env:
       SWI_ADMIN_WP: ${{ matrix.wp }}
     defaults:

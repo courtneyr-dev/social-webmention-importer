@@ -9,7 +9,10 @@ const relativeLuminance = ( rgb ) => rgb.match( /[\d.]+/g ).slice( 0, 3 ).reduce
 }, 0 );
 
 test( 'admin cards and status badges use readable WordPress color pairs', async ( { page } ) => {
-	const withTokens = process.env.SWI_ADMIN_WP === '7.2-RC3';
+	const [ major = 0, minor = 0 ] = ( process.env.SWI_ADMIN_WP ?? '' )
+		.split( '.' )
+		.map( ( part ) => Number.parseInt( part, 10 ) );
+	const withTokens = major > 7 || ( major === 7 && minor >= 2 );
 	await page.goto( '/wp-login.php' );
 	await page.locator( '#user_login' ).fill( 'admin' );
 	await page.locator( '#user_pass' ).fill( 'password' );
