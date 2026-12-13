@@ -440,17 +440,7 @@ class Import_Controller {
 			wp_set_comment_status( $comment_id, 'hold' );
 			update_comment_meta( $comment_id, '_swi_source_gone', true );
 
-			$post_title = get_the_title( $comment->comment_post_ID );
-			wp_mail(
-				get_option( 'admin_email' ),
-				__( 'Imported social response needs review', 'social-webmention-importer' ),
-				sprintf(
-					/* translators: 1: source URL, 2: post title. */
-					__( 'The source %1$s for a response on “%2$s” is gone or no longer public. The comment was set to pending for review.', 'social-webmention-importer' ),
-					$source,
-					$post_title
-				)
-			);
+			self::send_source_gone_alert( $source, $comment->comment_post_ID );
 
 			wp_safe_redirect( add_query_arg( 'swi_refreshed', 'gone', wp_get_referer() ?: admin_url( 'edit-comments.php' ) ) );
 			exit;
@@ -464,6 +454,44 @@ class Import_Controller {
 
 		wp_safe_redirect( add_query_arg( 'swi_refreshed', $result['status'], wp_get_referer() ?: admin_url( 'edit-comments.php' ) ) );
 		exit;
+	}
+
+	/**
+	 * Notify the administrator in the recipient's language.
+	 *
+	 * @param string $source  Original response URL.
+	 * @param int    $post_id Post that received the response.
+	 */
+	private static function send_source_gone_alert( $source, $post_id ) {
+		$email     = get_option( 'admin_email' );
+		$recipient = get_user_by( 'email', $email );
+		if ( $recipient && $recipient->locale ) {
+			$switched = switch_to_user_locale( $recipient->ID );
+		} else {
+			$site_locale = get_option( 'WPLANG' );
+			if ( false === $site_locale && is_multisite() ) {
+				$site_locale = get_site_option( 'WPLANG' );
+			}
+			$switched = switch_to_locale( $site_locale ?: 'en_US' );
+		}
+
+		try {
+			$post_title = get_the_title( $post_id );
+			wp_mail(
+				$email,
+				__( 'Imported social response needs review', 'social-webmention-importer' ),
+				sprintf(
+					/* translators: 1: source URL, 2: post title. */
+					__( 'The source %1$s for a response on “%2$s” is gone or no longer public. The comment was set to pending for review.', 'social-webmention-importer' ),
+					$source,
+					$post_title
+				)
+			);
+		} finally {
+			if ( $switched ) {
+				restore_previous_locale();
+			}
+		}
 	}
 
 	/**
