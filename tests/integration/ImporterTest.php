@@ -656,4 +656,69 @@ class ImporterTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		$this->assertFalse( current_user_can( 'edit_comment_meta', 0, '_swi_provider' ) );
 	}
+
+	public function data_alert_locales() {
+		return array(
+			'default' => array( '', 'de_DE', false ),
+			'explicit' => array( 'fr_FR', 'fr_FR', false ),
+			'no user' => array( null, 'de_DE', false ),
+			'same' => array( 'es_ES', 'es_ES', false ),
+			'exception' => array( 'fr_FR', 'fr_FR', true ),
+		);
+	}
+
+	/** @dataProvider data_alert_locales */
+	public function test_alert_locales( $preference, $expected, $fail ) {
+		global $wp_locale_switcher;
+		$old = $wp_locale_switcher;
+		$before = array( $_GET, $_REQUEST );
+		add_filter( 'pre_wp_mail', '__return_true' );
+		add_filter( 'get_available_languages', static fn() => array( 'de_DE','es_ES','fr_FR' ) );
+		update_option( 'WPLANG', 'de_DE' );
+		$wp_locale_switcher = new \WP_Locale_Switcher();
+		$wp_locale_switcher->init();
+		$email = 'recipient@example.invalid';
+		if ( null !== $preference ) {
+			$admin = self::factory()->user->create( array( 'role'=>'administrator','user_email'=>$email ) );
+			update_user_meta( $admin, 'locale', $preference );
+		}
+		update_option( 'admin_email', $email );
+		$editor = self::factory()->user->create( array( 'role'=>'editor' ) );
+		update_user_meta( $editor, 'locale', 'es_ES' );
+		wp_set_current_user( $editor );
+		$id = self::factory()->comment->create( array( 'comment_post_ID'=>self::$post_id, 'comment_approved'=>1 ) );
+		update_comment_meta( $id, '_swi_original_source_url', 'https://example.org/gone' );
+		add_filter( 'pre_http_request', static fn() => new \WP_Error( 'gone', 'Gone' ) );
+		$_GET = $_REQUEST = array( 'comment_id'=>$id, '_wpnonce'=>wp_create_nonce( 'swi_refresh_'.$id ) );
+		$locales = array();
+		add_filter( 'gettext_social-webmention-importer', static function ( $text, $original ) use ( &$locales ) {
+			if ( str_starts_with( $original, 'Imported social response needs review' ) || str_starts_with( $original, 'The source %1$s' ) ) $locales[] = get_locale();
+			return $text;
+		}, 10, 2 );
+		$sent = array();
+		add_filter( 'pre_wp_mail', static function ( $skip, $args ) use ( &$sent, $fail ) {
+			$sent[] = array( $args['to'], get_locale() );
+			if ( $fail ) throw new \RuntimeException( 'mail error' );
+			return true;
+		}, 99, 2 );
+		add_filter( 'wp_redirect', static function ( $url ) { throw new \RuntimeException( $url ); } );
+		try {
+			$this->assertTrue( switch_to_user_locale( $editor ) );
+			try {
+				Import_Controller::handle_refresh();
+				$this->fail('Expected a redirect or mail error');
+			} catch ( \RuntimeException $e ) {
+				$this->assertStringContainsString( $fail ? 'mail error' : 'swi_refreshed=gone', $e->getMessage() );
+			}
+			echo "Alert expected $expected observed " . implode(',', $locales) . " caller " . get_locale() . PHP_EOL;
+			$this->assertSame( array($expected,$expected), $locales );
+			$this->assertSame( array(array($email,$expected)), $sent );
+			$this->assertSame( 'es_ES', get_locale() );
+			$this->assertSame( '0', get_comment($id)->comment_approved );
+		} finally {
+			restore_current_locale();
+			$wp_locale_switcher = $old;
+			list( $_GET, $_REQUEST ) = $before;
+		}
+	}
 }
