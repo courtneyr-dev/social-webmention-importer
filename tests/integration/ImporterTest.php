@@ -434,7 +434,8 @@ class ImporterTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * WordPress 7.2 adds a filter that switches wp_kses() to its HTML API parser.
+	 * WordPress 7.2 runs wp_kses() through a new HTML API parser on every site.
+	 * The wp_kses_force_legacy_parser filter switches back to the old one.
 	 *
 	 * @return array<string, array{0: string}>
 	 */
