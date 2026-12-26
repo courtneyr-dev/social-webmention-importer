@@ -3,6 +3,7 @@
 # WordPress.org. .distignore itself stays in the archive: courtneyr.dev
 # installs from the source archive and filters it with that file.
 /.git export-ignore
+/bin export-ignore
 /tests export-ignore
 /docs export-ignore
 /.github export-ignore
