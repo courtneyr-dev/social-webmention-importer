@@ -78,7 +78,7 @@ class AbilitiesTest extends WP_UnitTestCase {
 				'destructive' => false,
 				'idempotent'  => true,
 			),
-			$preview_ability->get_meta()['annotations']
+			$this->declared_annotations( $preview_ability )
 		);
 		$this->assertTrue( $preview_ability->get_meta()['show_in_rest'] );
 		$this->assertSame( array( 'public' => false ), $preview_ability->get_meta()['mcp'] );
@@ -92,7 +92,7 @@ class AbilitiesTest extends WP_UnitTestCase {
 				'destructive' => false,
 				'idempotent'  => false,
 			),
-			$import_ability->get_meta()['annotations']
+			$this->declared_annotations( $import_ability )
 		);
 		$this->assertTrue( $import_ability->get_meta()['show_in_rest'] );
 		$this->assertSame( array( 'public' => false ), $import_ability->get_meta()['mcp'] );
@@ -817,5 +817,19 @@ class AbilitiesTest extends WP_UnitTestCase {
 				'status' => 'all',
 			)
 		);
+	}
+
+	/**
+	 * An ability's annotations, without the `open_world` null WordPress 7.3 adds to every ability.
+	 *
+	 * @param \WP_Ability $ability Ability to read.
+	 * @return array<string, mixed>
+	 */
+	private function declared_annotations( \WP_Ability $ability ): array {
+		$annotations = $ability->get_meta()['annotations'];
+		if ( array_key_exists( 'open_world', $annotations ) && null === $annotations['open_world'] ) {
+			unset( $annotations['open_world'] );
+		}
+		return $annotations;
 	}
 }
