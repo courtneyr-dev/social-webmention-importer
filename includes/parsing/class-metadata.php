@@ -105,7 +105,7 @@ class Metadata {
 				continue;
 			}
 			// A block may itself be a list of nodes.
-			if ( array_is_list( $decoded ) ) {
+			if ( array_values( $decoded ) === $decoded ) {
 				foreach ( $decoded as $node ) {
 					if ( is_array( $node ) ) {
 						$blocks[] = $node;

@@ -59,7 +59,9 @@ class Import_Controller {
 		add_action(
 			'init',
 			static function () {
-				wp_register_script_module( 'swi-entity-actions', SWI_PLUGIN_URL . 'assets/js/entity-actions.js', array(), SWI_VERSION );
+				if ( function_exists( 'wp_register_script_module' ) ) {
+					wp_register_script_module( 'swi-entity-actions', SWI_PLUGIN_URL . 'assets/js/entity-actions.js', array(), SWI_VERSION );
+				}
 			}
 		);
 	}

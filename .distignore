@@ -1,5 +1,6 @@
 # Development and test files
 /.git
+/bin
 /tests
 /docs
 /.github
