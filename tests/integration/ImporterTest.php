@@ -433,6 +433,36 @@ class ImporterTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<a href="https://example.org"', $comment->comment_content );
 	}
 
+	/**
+	 * WordPress 7.2 runs wp_kses() through a new HTML API parser on every site.
+	 * The wp_kses_force_legacy_parser filter switches back to the old one.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function kses_parsers() {
+		return array(
+			'legacy parser'   => array( '__return_true' ),
+			'HTML API parser' => array( '__return_false' ),
+		);
+	}
+
+	/**
+	 * @dataProvider kses_parsers
+	 *
+	 * @param string $force_legacy Callback for the filter.
+	 */
+	public function test_allowed_formatting_survives_the_comment_policy_unchanged( $force_legacy ) {
+		$allowed         = '<p>One <em>two</em> <strong>three</strong><br><code>four</code></p><blockquote cite="https://example.org/q">five</blockquote><a href="https://example.org/?a=1&amp;b=2" rel="ugc">six</a> &amp; seven';
+		$record          = $this->curated_record();
+		$record->content = '<div class="x">' . $allowed . '</div><a href="javascript:alert(1)" target="_blank">eight</a><img src="https://example.org/i.png" />';
+
+		add_filter( 'wp_kses_force_legacy_parser', $force_legacy );
+		$content = Comment_Importer::build_commentdata( $record )['comment_content'];
+
+		$this->assertStringContainsString( $allowed, $content, 'Formatting the policy allows is kept as written.' );
+		$this->assertDoesNotMatchRegularExpression( '/<div|<img|class=|target=|javascript:/', $content, 'Everything else is dropped.' );
+	}
+
 	public function test_short_links_are_resolved_at_import_time_and_are_idempotent_on_refresh() {
 		$calls = 0;
 		$probe = function ( $preempt, $args, $url ) use ( &$calls ) {
