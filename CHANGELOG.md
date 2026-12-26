@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- When WordPress can't save a comment, the import report now says the row
+  failed. It used to say "Imported (pending moderation)" with no comment
+  behind it.
+
 ## 0.7.0 — 2026-12-10
 
 - An import refuses a target whose post type doesn't take imported

@@ -305,6 +305,7 @@ class LinkedIn_Provider implements Provider {
 	 *
 	 * @param Preview_Record $record Preview record.
 	 * @param string         $body   Fetched page HTML.
+	 * @return void
 	 */
 	protected function describe_comment_thread( Preview_Record $record, $body ) {
 		$comments = self::public_comments( $body );

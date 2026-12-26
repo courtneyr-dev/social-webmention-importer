@@ -45,6 +45,8 @@ class Comment_Importer {
 	 * Register plugin-owned comment meta with types, sanitizers, and
 	 * authorization. Nothing here is exposed over REST: it is import
 	 * provenance, not public content.
+	 *
+	 * @return void
 	 */
 	public static function register_meta() {
 		$auth = function () {
@@ -193,7 +195,7 @@ class Comment_Importer {
 		$valid = self::validate( $record );
 		if ( is_wp_error( $valid ) ) {
 			return array(
-				'status'     => $valid->get_error_code(),
+				'status'     => (string) $valid->get_error_code(),
 				'comment_id' => 0,
 				'message'    => $valid->get_error_message(),
 			);
@@ -300,7 +302,7 @@ class Comment_Importer {
 	/**
 	 * Insert with the moderation rules for imported comments.
 	 *
-	 * @param array $commentdata Sanitized comment data.
+	 * @param array<string, mixed> $commentdata Sanitized comment data.
 	 * @return int|WP_Error
 	 */
 	private static function insert_comment( $commentdata ) {
@@ -316,9 +318,13 @@ class Comment_Importer {
 		remove_action( 'check_comment_flood', 'check_comment_flood_db', 10 );
 
 		try {
-			return wp_new_comment( wp_slash( $commentdata ), true );
+			$comment_id = wp_new_comment( wp_slash( $commentdata ), true );
+			if ( ! $comment_id ) {
+				return new WP_Error( self::FAILED_INSERTION, __( 'WordPress could not save this response.', 'social-webmention-importer' ) );
+			}
+			return $comment_id;
 		} finally {
-			add_action( 'check_comment_flood', 'check_comment_flood_db', 10, 4 );
+			add_action( 'check_comment_flood', 'check_comment_flood_db', 10 );
 			remove_filter( 'pre_comment_approved', $approve_cb, 999 );
 		}
 	}
@@ -343,7 +349,7 @@ class Comment_Importer {
 	 *
 	 * @param Preview_Record $record        Reviewed record.
 	 * @param string[]       $manual_fields Reviewer-edited field names.
-	 * @return array
+	 * @return array<string, mixed>
 	 */
 	public static function build_commentdata( Preview_Record $record, $manual_fields = array() ) {
 		$published_gmt = $record->published_gmt && strtotime( $record->published_gmt . ' UTC' )
@@ -375,7 +381,7 @@ class Comment_Importer {
 
 		if ( Plugin::MODE_WEBMENTION === $record->mode ) {
 			$meta['webmention_source_url']    = esc_url_raw( $record->source_url );
-			$meta['webmention_target_url']    = esc_url_raw( get_permalink( $record->post_id ) );
+			$meta['webmention_target_url']    = esc_url_raw( (string) get_permalink( $record->post_id ) );
 			$meta['webmention_last_modified'] = current_time( 'mysql', true );
 		}
 
@@ -413,15 +419,15 @@ class Comment_Importer {
 	 * fields recorded in `_swi_manual_fields`; refreshes the snapshot hash
 	 * and check time.
 	 *
-	 * @param int            $comment_id    Existing comment ID.
-	 * @param Preview_Record $record        Reviewed record.
-	 * @param array          $commentdata   Fresh commentdata from build_commentdata().
-	 * @param string[]       $manual_fields Fields edited in this review session.
+	 * @param int                  $comment_id    Existing comment ID.
+	 * @param Preview_Record       $record        Reviewed record.
+	 * @param array<string, mixed> $commentdata   Fresh commentdata from build_commentdata().
+	 * @param string[]             $manual_fields Fields edited in this review session.
 	 * @return array{status:string,comment_id:int,message:string}
 	 */
 	protected static function update_existing( $comment_id, Preview_Record $record, $commentdata, $manual_fields ) {
 		$existing = get_comment( $comment_id );
-		if ( ! $existing ) {
+		if ( $comment_id < 1 || ! $existing ) {
 			return array(
 				'status'     => self::FAILED_INSERTION,
 				'comment_id' => 0,
@@ -514,7 +520,7 @@ class Comment_Importer {
 	 * @return string
 	 */
 	public static function snapshot_hash( Preview_Record $record ) {
-		return md5( wp_json_encode( array( $record->author_name, $record->author_url, $record->content, $record->avatar, $record->published_gmt ) ) );
+		return md5( (string) wp_json_encode( array( $record->author_name, $record->author_url, $record->content, $record->avatar, $record->published_gmt ) ) );
 	}
 
 	/**
@@ -525,7 +531,7 @@ class Comment_Importer {
 	 * forms, embeds, iframes, and event handlers are all outside this list
 	 * and get stripped.
 	 *
-	 * @return array
+	 * @return array<string, array<string, bool>>
 	 */
 	public static function allowed_content_tags() {
 		return array(

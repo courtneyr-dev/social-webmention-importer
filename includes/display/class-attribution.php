@@ -39,6 +39,8 @@ class Attribution {
 
 	/**
 	 * Hook up display filters.
+	 *
+	 * @return void
 	 */
 	public static function init() {
 		add_filter( 'comment_text', array( static::class, 'append_source_label' ), 20, 2 );
@@ -172,6 +174,8 @@ class Attribution {
 	 *
 	 * Contains the source-label styling and the no-avatar rule, both scoped
 	 * to the plugin's own classes.
+	 *
+	 * @return void
 	 */
 	public static function enqueue_front_styles() {
 		if ( ! is_singular() ) {

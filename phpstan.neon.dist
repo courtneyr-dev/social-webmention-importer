@@ -1,0 +1,17 @@
+includes:
+	- vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+	level: 8
+	phpVersion:
+		min: 80200
+		max: 80599
+	paths:
+		- includes/
+		- social-webmention-importer.php
+		- uninstall.php
+	bootstrapFiles:
+		- tests/phpstan/bootstrap.php
+	# WordPress and filters can pass values the PHPDoc doesn't promise, so
+	# runtime type checks on them aren't dead code.
+	treatPhpDocTypesAsCertain: false

@@ -147,8 +147,8 @@ class Safe_Fetcher {
 	/**
 	 * Fetch a URL under the plugin's fetch policy.
 	 *
-	 * @param string $url  Absolute URL to fetch.
-	 * @param array  $args {
+	 * @param string               $url  Absolute URL to fetch.
+	 * @param array<string, mixed> $args {
 	 *     Optional overrides.
 	 *
 	 *     @type string $user_agent User agent to send. Defaults to the
@@ -157,7 +157,7 @@ class Safe_Fetcher {
 	 *                              metadata instead of a JavaScript shell.
 	 *     @type int    $timeout    Seconds. Default 10.
 	 * }
-	 * @return array|WP_Error {
+	 * @return array<string, mixed>|WP_Error {
 	 *     @type int    $code         HTTP status code.
 	 *     @type string $body         Response body (capped at MAX_BYTES).
 	 *     @type string $content_type Content-Type header value.

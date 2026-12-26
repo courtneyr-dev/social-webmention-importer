@@ -51,6 +51,8 @@ class Abilities {
 
 	/**
 	 * Register hooks when their WordPress APIs are available.
+	 *
+	 * @return void
 	 */
 	public static function init() {
 		if ( ! self::available() ) {
@@ -76,6 +78,8 @@ class Abilities {
 
 	/**
 	 * Register the importer ability category.
+	 *
+	 * @return void
 	 */
 	public static function register_category() {
 		if ( ! function_exists( 'wp_register_ability_category' ) ) {
@@ -93,6 +97,8 @@ class Abilities {
 
 	/**
 	 * Register every importer ability.
+	 *
+	 * @return void
 	 */
 	public static function register_abilities() {
 		if ( ! function_exists( 'wp_register_ability' ) ) {
@@ -105,6 +111,8 @@ class Abilities {
 
 	/**
 	 * Register ability switch settings.
+	 *
+	 * @return void
 	 */
 	public static function register_settings() {
 		register_setting(
@@ -249,6 +257,8 @@ class Abilities {
 
 	/**
 	 * Register the preview ability.
+	 *
+	 * @return void
 	 */
 	protected static function register_preview_ability() {
 		wp_register_ability(
@@ -278,6 +288,8 @@ class Abilities {
 
 	/**
 	 * Register the import ability.
+	 *
+	 * @return void
 	 */
 	protected static function register_import_ability() {
 		wp_register_ability(

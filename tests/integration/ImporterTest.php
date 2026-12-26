@@ -509,6 +509,19 @@ class ImporterTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'href="https://t.co/DEAD0000"', $comment->comment_content );
 	}
 
+	public function test_failed_insert_is_reported_instead_of_a_successful_import() {
+		global $wpdb;
+		$fail_insert = static function ( $query ) use ( $wpdb ) {
+			return str_starts_with( $query, "INSERT INTO `{$wpdb->comments}`" ) ? '' : $query;
+		};
+		add_filter( 'query', $fail_insert );
+		$result = Comment_Importer::import( $this->curated_record() );
+		remove_filter( 'query', $fail_insert );
+
+		$this->assertSame( Comment_Importer::FAILED_INSERTION, $result['status'] );
+		$this->assertSame( 0, $result['comment_id'] );
+	}
+
 	public function test_one_failed_row_does_not_roll_back_successes() {
 		$good = Comment_Importer::import( $this->curated_record() );
 		$this->assertSame( Comment_Importer::IMPORTED, $good['status'] );

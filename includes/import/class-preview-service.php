@@ -64,7 +64,7 @@ class Preview_Service {
 		$lines = preg_split( '/\R+/', (string) $raw );
 		$urls  = array();
 
-		foreach ( $lines as $line ) {
+		foreach ( $lines ? $lines : array() as $line ) {
 			$line = trim( $line );
 			if ( '' !== $line ) {
 				$urls[] = $line;
@@ -150,6 +150,7 @@ class Preview_Service {
 	 * pasted URL; otherwise the short link stays and the reviewer is told.
 	 *
 	 * @param Preview_Record $record Record whose source_url may be a short link.
+	 * @return void
 	 */
 	protected function expand_short_link( Preview_Record $record ) {
 		$short = $record->source_url;
@@ -191,10 +192,10 @@ class Preview_Service {
 	/**
 	 * Preview a failed row again without re-fetching the other batch URLs.
 	 *
-	 * @param string  $url     Replacement input.
-	 * @param int     $post_id Target post ID.
-	 * @param array[] $records Stored batch records.
-	 * @param int     $index   Index of the row being replaced.
+	 * @param string                           $url     Replacement input.
+	 * @param int                              $post_id Target post ID.
+	 * @param array<int, array<string, mixed>> $records Stored batch records.
+	 * @param int                              $index   Index of the row being replaced.
 	 * @return Preview_Record
 	 */
 	public function preview_replacement( $url, $post_id, array $records, $index ) {
@@ -255,6 +256,7 @@ class Preview_Service {
 	 * Run source-contains-target verification and propose the import mode.
 	 *
 	 * @param Preview_Record $record Record with raw_body when a fetch succeeded.
+	 * @return void
 	 */
 	protected function verify( Preview_Record $record ) {
 		$target = get_permalink( $record->post_id );
@@ -324,6 +326,7 @@ class Preview_Service {
 	 * Mark create/update/skip status against existing comments.
 	 *
 	 * @param Preview_Record $record Record.
+	 * @return void
 	 */
 	protected function flag_duplicates( Preview_Record $record ) {
 		if ( '' !== $record->error ) {

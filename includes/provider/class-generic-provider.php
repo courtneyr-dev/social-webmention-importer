@@ -89,8 +89,9 @@ class Generic_Provider implements Provider {
 		$record->offer( 'content', Content_Resolver::tidy_whitespace( $description ), 'meta-author' );
 
 		$published = (string) ( $meta['article:published_time'] ?? '' );
-		if ( $published && strtotime( $published ) ) {
-			$record->offer( 'published_gmt', gmdate( 'Y-m-d H:i:s', strtotime( $published ) ), 'meta-author' );
+		$timestamp = strtotime( $published );
+		if ( $timestamp ) {
+			$record->offer( 'published_gmt', gmdate( 'Y-m-d H:i:s', $timestamp ), 'meta-author' );
 		}
 
 		$record->raw_body = $body;
