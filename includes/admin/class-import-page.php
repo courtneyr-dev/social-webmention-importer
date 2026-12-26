@@ -27,6 +27,8 @@ class Import_Page {
 
 	/**
 	 * Register the page and its assets.
+	 *
+	 * @return void
 	 */
 	public static function init() {
 		add_action( 'admin_menu', array( static::class, 'register_page' ) );
@@ -43,6 +45,8 @@ class Import_Page {
 	 * ordering: move our entry immediately below Webmention's so the two
 	 * read as a group. Runs late so both entries already exist; does
 	 * nothing when Webmention's entry is absent.
+	 *
+	 * @return void
 	 */
 	public static function nest_under_webmention_tools() {
 		global $submenu;
@@ -85,6 +89,8 @@ class Import_Page {
 	/**
 	 * Enqueue the block-editor "Social responses" panel for users who may
 	 * import to the post being edited.
+	 *
+	 * @return void
 	 */
 	public static function enqueue_editor_assets() {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
@@ -123,6 +129,8 @@ class Import_Page {
 	 * under Settings, or under the IndieWeb plugin's top-level menu when
 	 * that plugin is active. When the IndieWeb menu exists, add a link
 	 * entry beside Webmention's pointing at the canonical Tools screen.
+	 *
+	 * @return void
 	 */
 	public static function register_page() {
 		$hook = add_management_page(
@@ -149,6 +157,8 @@ class Import_Page {
 
 	/**
 	 * Authorize the linked post before WordPress starts the admin response.
+	 *
+	 * @return void
 	 */
 	public static function authorize_preselected_target() {
 		$post_id = isset( $_GET['swi_post'] ) ? absint( $_GET['swi_post'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only navigation.
@@ -161,6 +171,7 @@ class Import_Page {
 	 * Enqueue admin assets on our screen only.
 	 *
 	 * @param string $hook_suffix Current admin page hook.
+	 * @return void
 	 */
 	public static function enqueue_assets( $hook_suffix ) {
 		if ( 'tools_page_social-webmention-importer' !== $hook_suffix ) {
@@ -190,6 +201,8 @@ class Import_Page {
 
 	/**
 	 * Route to the step the query args describe.
+	 *
+	 * @return void
 	 */
 	public static function render() {
 		if ( ! Plugin::user_can_import() ) {
@@ -219,6 +232,7 @@ class Import_Page {
 	 *
 	 * @param int    $preselected Post ID arriving from a row action.
 	 * @param string $prefill     Source URL arriving from "Edit import details".
+	 * @return void
 	 */
 	protected static function render_start( $preselected = 0, $prefill = '' ) {
 		if ( isset( $_GET['swi_saved'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only.
@@ -278,7 +292,7 @@ class Import_Page {
 							<?php
 							if ( $preselected ) {
 								/* translators: %s: permalink. */
-								printf( esc_html__( 'Canonical target URL: %s', 'social-webmention-importer' ), esc_url( get_permalink( $preselected ) ) );
+								printf( esc_html__( 'Canonical target URL: %s', 'social-webmention-importer' ), esc_url( (string) get_permalink( $preselected ) ) );
 							} else {
 								esc_html_e( 'Canonical target URL appears here after you choose a post.', 'social-webmention-importer' );
 							}
@@ -341,6 +355,7 @@ class Import_Page {
 	 * Step 2: editable preview cards.
 	 *
 	 * @param string $token Batch token.
+	 * @return void
 	 */
 	protected static function render_review( $token ) {
 		$batch = get_transient( 'swi_batch_' . get_current_user_id() . '_' . $token );
@@ -522,12 +537,13 @@ class Import_Page {
 	/**
 	 * One editable preview card.
 	 *
-	 * @param int            $index  Row index.
-	 * @param Preview_Record $record Record.
-	 * @param string         $state  Queue state key.
-	 * @param string         $label  Queue state label.
-	 * @param array|null     $saved  Saved row checkboxes after Update preview, or null for the defaults.
-	 * @param bool           $focus  Focus this row's error or the recovered preview.
+	 * @param int                       $index  Row index.
+	 * @param Preview_Record            $record Record.
+	 * @param string                    $state  Queue state key.
+	 * @param string                    $label  Queue state label.
+	 * @param array<string, mixed>|null $saved  Saved row checkboxes after Update preview, or null for the defaults.
+	 * @param bool                      $focus  Focus this row's error or the recovered preview.
+	 * @return void
 	 */
 	protected static function render_review_card( $index, Preview_Record $record, $state, $label, $saved = null, $focus = false ) {
 		$field = fn( $name ) => "rows[{$index}][{$name}]";
@@ -539,7 +555,7 @@ class Import_Page {
 			data-swi-state="<?php echo esc_attr( $state ); ?>"
 			data-swi-state-label="<?php echo esc_attr( $label ); ?>"
 			data-swi-source="<?php echo esc_attr( $record->source_url ); ?>"
-			data-swi-host="<?php echo esc_attr( wp_parse_url( $record->source_url, PHP_URL_HOST ) ?? '' ); ?>"
+			data-swi-host="<?php echo esc_attr( (string) wp_parse_url( $record->source_url, PHP_URL_HOST ) ); ?>"
 			<?php echo $focus && ! $record->error ? 'tabindex="-1" data-swi-preview-focus' : ''; ?>>
 			<legend>
 				<?php echo esc_html( sprintf( '#%d — %s', $index + 1, $record->source_url ) ); ?>
@@ -697,6 +713,7 @@ class Import_Page {
 	 * Step 3: per-row result report.
 	 *
 	 * @param string $token Results token.
+	 * @return void
 	 */
 	protected static function render_results( $token ) {
 		$data = get_transient( 'swi_batch_' . get_current_user_id() . '_results_' . $token );

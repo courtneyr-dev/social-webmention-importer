@@ -36,6 +36,8 @@ class Import_Controller {
 
 	/**
 	 * Register hooks.
+	 *
+	 * @return void
 	 */
 	public static function init() {
 		add_action( 'admin_post_swi_preview', array( static::class, 'handle_preview' ) );
@@ -52,6 +54,8 @@ class Import_Controller {
 
 	/**
 	 * Register hooks used by the editor and its REST requests.
+	 *
+	 * @return void
 	 */
 	public static function init_entity_actions() {
 		add_action( 'wp_entity_actions_api_init', array( static::class, 'register_entity_actions' ) );
@@ -80,6 +84,7 @@ class Import_Controller {
 	 * Die with a permission error unless the current user may import to the post.
 	 *
 	 * @param int $post_id Target post ID.
+	 * @return void
 	 */
 	protected static function authorize_or_die( $post_id ) {
 		if ( ! Plugin::user_can_import( $post_id ) ) {
@@ -89,6 +94,8 @@ class Import_Controller {
 
 	/**
 	 * Step 1 → 2: fetch and parse the pasted URLs.
+	 *
+	 * @return void
 	 */
 	public static function handle_preview() {
 		check_admin_referer( 'swi_preview' );
@@ -135,6 +142,8 @@ class Import_Controller {
 
 	/**
 	 * Step 2 → 3: import the selected, possibly edited rows.
+	 *
+	 * @return void
 	 */
 	public static function handle_import() {
 		check_admin_referer( 'swi_import' );
@@ -268,10 +277,10 @@ class Import_Controller {
 	/**
 	 * Review controls to restore after Update preview.
 	 *
-	 * @param int[]   $indexes Batch row indexes.
-	 * @param array[] $rows    Submitted review choices and source URL drafts.
-	 * @param array   $post    Unslashed request fields.
-	 * @return array
+	 * @param int[]                            $indexes Batch row indexes.
+	 * @param array<int, array<string, mixed>> $rows    Submitted review choices and source URL drafts.
+	 * @param array<string, mixed>             $post    Unslashed request fields.
+	 * @return array<string, mixed>
 	 */
 	public static function review_form_state( array $indexes, array $rows, array $post ) {
 		return array(
@@ -304,9 +313,9 @@ class Import_Controller {
 	/**
 	 * Apply the review form's edits to stored batch records so the preview shows them.
 	 *
-	 * @param array[] $records Stored record arrays.
-	 * @param array[] $rows    Submitted rows, keyed like the records.
-	 * @return array[]
+	 * @param array<int, array<string, mixed>> $records Stored record arrays.
+	 * @param array<int, array<string, mixed>> $rows    Submitted rows, keyed like the records.
+	 * @return array<int, array<string, mixed>>
 	 */
 	public static function apply_edits_to_batch( array $records, array $rows ) {
 		foreach ( $records as $index => $stored ) {
@@ -352,7 +361,7 @@ class Import_Controller {
 				$value = is_numeric( $value ) ? (string) (int) $value : esc_url_raw( trim( (string) $value ) );
 			} elseif ( 'content' === $field ) {
 				$value = trim( (string) $value );
-			} else {
+			} elseif ( null !== $sanitizer ) {
 				$value = call_user_func( $sanitizer, $value );
 			}
 
@@ -383,6 +392,8 @@ class Import_Controller {
 
 	/**
 	 * Save the tools-screen settings.
+	 *
+	 * @return void
 	 */
 	public static function handle_settings() {
 		check_admin_referer( 'swi_settings' );
@@ -415,6 +426,8 @@ class Import_Controller {
 	 * Re-fetches, honors reviewer-locked fields, and handles remote
 	 * deletion: a 404/410/gone source unpublishes the comment (pending)
 	 * and notifies an administrator instead of leaving it public.
+	 *
+	 * @return void
 	 */
 	public static function handle_refresh() {
 		$comment_id = isset( $_GET['comment_id'] ) ? absint( $_GET['comment_id'] ) : 0;
@@ -442,7 +455,7 @@ class Import_Controller {
 			wp_set_comment_status( $comment_id, 'hold' );
 			update_comment_meta( $comment_id, '_swi_source_gone', true );
 
-			$post_title = get_the_title( $comment->comment_post_ID );
+			$post_title = get_the_title( (int) $comment->comment_post_ID );
 			wp_mail(
 				get_option( 'admin_email' ),
 				__( 'Imported social response needs review', 'social-webmention-importer' ),
@@ -473,6 +486,8 @@ class Import_Controller {
 	 *
 	 * Returns id/title/url triples for posts the user can edit, restricted
 	 * to webmention-enabled post types.
+	 *
+	 * @return void
 	 */
 	public static function handle_post_search() {
 		check_ajax_referer( 'swi_post_search' );
@@ -495,8 +510,8 @@ class Import_Controller {
 		);
 
 		$items = array();
-		foreach ( $query->posts as $post ) {
-			if ( ! current_user_can( 'edit_post', $post->ID ) ) {
+		foreach ( $query->posts ?? array() as $post ) {
+			if ( ! $post instanceof \WP_Post || ! current_user_can( 'edit_post', $post->ID ) ) {
 				continue;
 			}
 			$items[] = array(
@@ -573,6 +588,7 @@ class Import_Controller {
 	 * Link in the classic-editor publish box.
 	 *
 	 * @param \WP_Post $post Post being edited.
+	 * @return void
 	 */
 	public static function submitbox_link( $post ) {
 		if ( 'publish' !== $post->post_status || ! self::review_target( $post->ID ) ) {
@@ -615,6 +631,8 @@ class Import_Controller {
 
 	/**
 	 * Register the Site Editor Pages list action, available in WordPress 7.2.
+	 *
+	 * @return void
 	 */
 	public static function register_entity_actions() {
 		wp_register_entity_actions(
@@ -635,6 +653,8 @@ class Import_Controller {
 
 	/**
 	 * Expose a per-user action destination to edit-context Page records.
+	 *
+	 * @return void
 	 */
 	public static function register_review_url_field() {
 		register_rest_field(

@@ -10,6 +10,7 @@
 /phpunit.xml.dist
 /phpunit-daymark.xml.dist
 /.phpcs.xml.dist
+/phpstan.neon.dist
 /.phpunit.result.cache
 composer.json
 composer.lock

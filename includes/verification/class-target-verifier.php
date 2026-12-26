@@ -30,7 +30,7 @@ class Target_Verifier {
 	 * @return string
 	 */
 	public static function normalize_target( $target ) {
-		$target = preg_replace( '/#.*/', '', (string) $target );
+		$target = (string) preg_replace( '/#.*/', '', (string) $target );
 		$target = untrailingslashit( trim( $target ) );
 		return str_replace(
 			array( 'http://www.', 'http://', 'https://www.', 'https://' ),
@@ -121,8 +121,8 @@ class Target_Verifier {
 	 * redirects), or the response body contains the target URL (lnkd.in
 	 * interstitials embed the destination link).
 	 *
-	 * @param array|\WP_Error $response Safe_Fetcher::get() result for the short link.
-	 * @param string          $target   Target URL.
+	 * @param array<string, mixed>|\WP_Error $response Safe_Fetcher::get() result for the short link.
+	 * @param string                         $target   Target URL.
 	 * @return bool
 	 */
 	public static function short_link_resolves_to_target( $response, $target ) {

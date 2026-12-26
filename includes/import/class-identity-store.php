@@ -67,16 +67,26 @@ class Identity_Store {
 			return null;
 		}
 		$all = get_option( self::OPTION, array() );
-		return isset( $all[ $key ] ) && is_array( $all[ $key ] ) ? $all[ $key ] : null;
+		if ( ! isset( $all[ $key ] ) || ! is_array( $all[ $key ] ) ) {
+			return null;
+		}
+		$entry = $all[ $key ];
+		return array(
+			'handle'        => (string) ( $entry['handle'] ?? '' ),
+			'name'          => (string) ( $entry['name'] ?? '' ),
+			'url'           => (string) ( $entry['url'] ?? '' ),
+			'avatar'        => (string) ( $entry['avatar'] ?? '' ),
+			'confirmed_gmt' => (string) ( $entry['confirmed_gmt'] ?? '' ),
+		);
 	}
 
 	/**
 	 * Save a reviewer-confirmed identity.
 	 *
-	 * @param string $provider Provider slug.
-	 * @param array  $identity Identity fields: handle (without the @), name
-	 *                         (display name), url (public profile URL), and
-	 *                         avatar (URL or attachment ID).
+	 * @param string               $provider Provider slug.
+	 * @param array<string, mixed> $identity Identity fields: handle (without the @), name
+	 *                                       (display name), url (public profile URL), and
+	 *                                       avatar (URL or attachment ID).
 	 * @return bool Whether the identity was stored.
 	 */
 	public static function save( $provider, $identity ) {

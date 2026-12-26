@@ -12,6 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 use DOMDocument;
+use DOMElement;
 use DOMXPath;
 
 /**
@@ -59,7 +60,12 @@ class Metadata {
 		$xpath = new DOMXPath( $dom );
 		$meta  = array();
 
-		foreach ( $xpath->query( '//meta[(@name or @property or @itemprop) and @content]' ) as $tag ) {
+		$tags = $xpath->query( '//meta[(@name or @property or @itemprop) and @content]' );
+
+		foreach ( $tags ? $tags : array() as $tag ) {
+			if ( ! $tag instanceof DOMElement ) {
+				continue;
+			}
 			$key = $tag->getAttribute( 'property' );
 			if ( '' === $key ) {
 				$key = $tag->getAttribute( 'name' );
@@ -80,7 +86,7 @@ class Metadata {
 	 * Decode every JSON-LD script block in the document.
 	 *
 	 * @param string $html Raw HTML.
-	 * @return array<int,array> Decoded objects; @graph containers are flattened.
+	 * @return array<int, array<mixed>> Decoded objects; @graph containers are flattened.
 	 */
 	public static function jsonld_blocks( $html ) {
 		$dom = self::dom( $html );
@@ -88,10 +94,14 @@ class Metadata {
 			return array();
 		}
 
-		$xpath  = new DOMXPath( $dom );
-		$blocks = array();
+		$xpath   = new DOMXPath( $dom );
+		$blocks  = array();
+		$scripts = $xpath->query( '//script[@type="application/ld+json"]' );
 
-		foreach ( $xpath->query( '//script[@type="application/ld+json"]' ) as $script ) {
+		foreach ( $scripts ? $scripts : array() as $script ) {
+			if ( ! $script instanceof DOMElement ) {
+				continue;
+			}
 			$decoded = json_decode( $script->textContent, true ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode API.
 			if ( ! is_array( $decoded ) ) {
 				continue;
@@ -131,14 +141,14 @@ class Metadata {
 			return '';
 		}
 
-		$nodes = $dom->getElementsByTagName( 'title' );
-		return $nodes->length ? trim( $nodes->item( 0 )->textContent ) : ''; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode API.
+		$title = $dom->getElementsByTagName( 'title' )->item( 0 );
+		return $title ? trim( $title->textContent ) : ''; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode API.
 	}
 
 	/**
 	 * Find the first JSON-LD author that is a Person (never an Organization).
 	 *
-	 * @param array<int,array> $blocks Output of jsonld_blocks().
+	 * @param array<int, array<mixed>> $blocks Output of jsonld_blocks().
 	 * @return array{name:string,url:string,image:string}|null
 	 */
 	public static function jsonld_person_author( $blocks ) {

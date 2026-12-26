@@ -93,7 +93,7 @@ class Content_Resolver {
 	 */
 	public static function tidy_whitespace( $text ) {
 		$text = str_replace( array( "\r\n", "\r" ), "\n", (string) $text );
-		$text = preg_replace( "/\n{3,}/", "\n\n", $text );
+		$text = (string) preg_replace( "/\n{3,}/", "\n\n", $text );
 		return trim( $text );
 	}
 
@@ -112,7 +112,7 @@ class Content_Resolver {
 	 * fetch. A link that fails to resolve (network error, blocked by the
 	 * fetch policy, non-2xx response) is left completely untouched.
 	 *
-	 * @param string   $html    Content HTML with `<a href="…">` links.
+	 * @param string   $html    Content HTML with links.
 	 * @param callable $resolve Callable(string $url): string|\WP_Error — the
 	 *                          final URL, or a WP_Error on failure. Matches
 	 *                          what a caller builds from

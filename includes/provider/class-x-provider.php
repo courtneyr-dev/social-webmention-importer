@@ -122,6 +122,7 @@ class X_Provider implements Provider {
 	 *
 	 * @param Preview_Record $record  Preview record.
 	 * @param callable       $fetcher Fetcher.
+	 * @return void
 	 */
 	protected function extract_from_oembed( Preview_Record $record, callable $fetcher ) {
 		$endpoint = add_query_arg(
@@ -181,6 +182,7 @@ class X_Provider implements Provider {
 	 *
 	 * @param Preview_Record $record  Preview record.
 	 * @param callable       $fetcher Fetcher.
+	 * @return void
 	 */
 	protected function extract_from_og( Preview_Record $record, callable $fetcher ) {
 		$response = $fetcher( $record->canonical_url );

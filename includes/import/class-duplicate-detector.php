@@ -31,7 +31,7 @@ class Duplicate_Detector {
 		$identity = $record->remote_id;
 
 		if ( '' === $identity ) {
-			$identity = strtolower( untrailingslashit( preg_replace( '#^https?://(www\.)?#i', '', $record->canonical_url ) ) );
+			$identity = strtolower( untrailingslashit( (string) preg_replace( '#^https?://(www\.)?#i', '', $record->canonical_url ) ) );
 		}
 
 		return $record->post_id . '|' . $record->provider . '|' . $identity;
@@ -136,10 +136,10 @@ class Duplicate_Detector {
 	 * instead of shown twice. Daymark still records its own provenance on
 	 * that copy. Any other reply keeps the value Daymark chose.
 	 *
-	 * @param int    $approved Daymark's approval value, 1 or 0.
-	 * @param int    $post_id  Target post ID.
-	 * @param string $network  Daymark network ID.
-	 * @param array  $response Daymark response data.
+	 * @param int                  $approved Daymark's approval value, 1 or 0.
+	 * @param int                  $post_id  Target post ID.
+	 * @param string               $network  Daymark network ID.
+	 * @param array<string, mixed> $response Daymark response data.
 	 * @return int
 	 */
 	public static function hold_daymark_copy( $approved, $post_id = 0, $network = '', $response = array() ) {
@@ -196,8 +196,8 @@ class Duplicate_Detector {
 	/**
 	 * First comment on a post, in any moderation state, matching a meta query.
 	 *
-	 * @param int   $post_id    Post ID.
-	 * @param array $meta_query Meta query.
+	 * @param int                      $post_id    Post ID.
+	 * @param array<int|string, mixed> $meta_query Meta query.
 	 * @return int Comment ID, or 0.
 	 */
 	private static function first_comment( $post_id, $meta_query ) {

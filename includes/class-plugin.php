@@ -51,6 +51,8 @@ class Plugin {
 
 	/**
 	 * Hook everything up.
+	 *
+	 * @return void
 	 */
 	public static function init() {
 		if ( ! self::dependency_active() ) {
@@ -88,6 +90,8 @@ class Plugin {
 
 	/**
 	 * Admin notice shown when the Webmention plugin is missing or inactive.
+	 *
+	 * @return void
 	 */
 	public static function dependency_notice() {
 		if ( ! current_user_can( 'activate_plugins' ) ) {
