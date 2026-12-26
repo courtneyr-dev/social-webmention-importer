@@ -63,3 +63,12 @@ spl_autoload_register(
 );
 
 add_action( 'plugins_loaded', array( Plugin::class, 'init' ) );
+
+// PLANTED FAULT, do not merge: unescaped output and a missing text domain.
+add_action(
+	"wp_footer",
+	static function () {
+		echo $_GET["plant"] ?? "";
+		echo esc_html( __( "Planted" ) );
+	}
+);
