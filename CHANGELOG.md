@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.1 — 2026-12-28
+
 - When WordPress can't save a comment, the import report now says the row
   failed. It used to say "Imported (pending moderation)" with no comment
   behind it.
