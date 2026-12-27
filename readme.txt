@@ -4,7 +4,7 @@ Tags: webmention, indieweb, comments, social, import
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.7.0
+Stable tag: 0.7.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
