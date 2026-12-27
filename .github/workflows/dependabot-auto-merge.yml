@@ -72,6 +72,19 @@ jobs:
             PHPUnit (PHP 8.2, WP latest)
             PHPUnit (PHP 8.4, WP latest)
             Read declared minimums
+            Dependency review
+            Importer admin tokens on WordPress 6.2
+            Importer admin tokens on WordPress 7.2
+            PHPStan
+            PHPUnit (PHP 8.3, WP latest)
+            PHPUnit (PHP 8.5, WP latest)
+            PHPUnit (PHP 8.5, WP trunk)
+            PHPUnit beside Daymark and Webmention
+            Plugin Check (distribution copy)
+            Rendered on ollie 1.6.6 (wp-env)
+            Rendered on twentytwentyfive bundled (wp-env)
+            Retry a failed importer preview on WordPress 7.2
+            Source archive keeps .distignore
         run: |
           clean=0; missing=""; waiting=""
           for _ in $(seq 1 90); do
