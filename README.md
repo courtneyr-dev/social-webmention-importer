@@ -4,6 +4,10 @@ Companion plugin for [Webmention](https://wordpress.org/plugins/webmention/). Pa
 
 Requires WordPress 6.2+, PHP 8.2+, and the Webmention plugin (active).
 
+## First check
+
+Preview a public response URL and compare its author, text, and destination with the original before importing.
+
 ## What it does
 
 - **Batch entry** — paste up to 25 X/Twitter or LinkedIn URLs at once under **Tools → Social Webmention Importer**, or jump there from a post's row actions ("Import social responses").
